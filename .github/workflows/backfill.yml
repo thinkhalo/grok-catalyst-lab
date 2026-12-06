@@ -1,7 +1,8 @@
 name: backfill
 
 # One live Grok scan per weekday for past dates, each limited to information before its as-of date.
-# Safe to rerun: dates already in data/calls.db are skipped.
+# Safe to rerun: dates already in data/calls.db are skipped. A scan that fails does not stop the other days,
+# except when xAI reports no credits left, which stops the run early with a clear message.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +11,10 @@ on:
         default: "2026-11-09"
       end:
         description: Last as-of date (YYYY-MM-DD)
-        default: "2026-12-01"
+        default: "2026-12-04"
+      rerun_days:
+        description: Repeat scans of this many already-logged days, spread evenly, to measure rerun consistency
+        default: "6"
 
 concurrency:
   group: radar-db
@@ -26,6 +30,7 @@ jobs:
       XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
       BACKFILL_START: ${{ inputs.start }}
       BACKFILL_END: ${{ inputs.end }}
+      RERUN_DAYS: ${{ inputs.rerun_days }}
     steps:
       - name: Skip when no API key is configured
         if: env.XAI_API_KEY == ''
@@ -48,6 +53,10 @@ jobs:
       - name: Backfill scans
         if: env.XAI_API_KEY != ''
         run: python -m grok_catalyst_lab radar backfill --from "$BACKFILL_START" --to "$BACKFILL_END" --db data/calls.db
+
+      - name: Repeat scans for rerun consistency
+        if: ${{ always() && env.XAI_API_KEY != '' && env.RERUN_DAYS != '0' }}
+        run: python -m grok_catalyst_lab radar backfill --rerun --from "$BACKFILL_START" --to "$BACKFILL_END" --max-scans "$RERUN_DAYS" --db data/calls.db
 
       - name: Score and rebuild the scorecard
         if: ${{ always() && env.XAI_API_KEY != '' }}

@@ -203,3 +203,84 @@ def test_scorecard_reports_live_support_without_counting_unreadable_posts():
     card = build_scorecard([], [], findings, [])
     assert (card.citations_supported, card.citations_checked) == (1, 2)
     assert card.sources_unavailable == 1
+
+
+class _FailingSDK(_SDK):
+    def __init__(self, error):
+        super().__init__([_idea()], [])
+        self._error = error
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        raise self._error
+
+
+def test_backfill_stops_early_and_says_so_when_xai_is_out_of_credits(tmp_path, monkeypatch, capsys):
+    sdk = _FailingSDK(RuntimeError("Error code: 403 - Your team has either used all available credits or reached its monthly spending limit"))
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=sdk))
+    monkeypatch.setattr("grok_catalyst_lab.cli.time.sleep", lambda _: None)
+    args = ["radar", "backfill", "--from", "2026-11-19", "--to", "2026-11-23", "--db", str(tmp_path / "c.db")]
+    assert main(args) == 1
+    assert len(sdk.calls) == 1  # no retries, no further days
+    assert "out of credits" in capsys.readouterr().out
+
+
+def test_backfill_retries_a_transient_error_then_continues_with_the_next_day(tmp_path, monkeypatch):
+    good = _SDK([_idea()], [f"https://x.com/i/status/{EARLY_POST}"])
+
+    class Flaky:
+        def __init__(self):
+            self.responses = self
+            self.n = 0
+
+        def create(self, **kwargs):
+            self.n += 1
+            if self.n <= 2:
+                raise RuntimeError("Error code: 503 overloaded")
+            return good.create(**kwargs)
+
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=Flaky()))
+    monkeypatch.setattr("grok_catalyst_lab.cli.time.sleep", lambda _: None)
+    args = ["radar", "backfill", "--from", "2026-11-19", "--to", "2026-11-20", "--db", str(tmp_path / "c.db")]
+    assert main(args) == 0
+    store = LabStore(tmp_path / "c.db")
+    try:
+        assert len(store.scans()) == 2
+    finally:
+        store.close()
+
+
+def test_rerun_repeats_logged_days_with_the_same_input_hash_and_is_kept_out_of_hit_rate(tmp_path, monkeypatch):
+    sdk = _SDK([_idea()], [f"https://x.com/i/status/{EARLY_POST}"])
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=sdk))
+    db = tmp_path / "c.db"
+    assert main(["radar", "backfill", "--from", "2026-11-19", "--to", "2026-11-23", "--db", str(db)]) == 0
+    rerun = ["radar", "backfill", "--rerun", "--from", "2026-11-19", "--to", "2026-11-23", "--max-scans", "2", "--db", str(db)]
+    assert main(rerun) == 0
+    assert len(sdk.calls) == 5
+    assert main(rerun) == 0  # the two dates left are repeated, nothing already repeated is redone
+    assert len(sdk.calls) == 6
+    store = LabStore(db)
+    try:
+        signals = store.signals()
+        reruns = [item for item in signals if item.mode == "rerun"]
+        assert len(reruns) == 3
+        base = {item.as_of: item.input_hash for item in signals if item.mode == "backfill"}
+        assert all(item.input_hash == base[item.as_of] for item in reruns)
+        from grok_catalyst_lab.scoring import direction_consistency
+
+        rate, groups = direction_consistency([item for item in signals if item.mode in {"backfill", "rerun"}])
+        assert (rate, groups) == (1.0, 3)
+    finally:
+        store.close()
+
+
+def test_direction_consistency_ignores_wording_and_counts_disagreement():
+    from grok_catalyst_lab.scoring import direction_consistency
+
+    def sig(direction, thesis, n):
+        return SimpleNamespace(input_hash="h", ticker="NVDA", direction=direction, thesis=thesis, id=n)
+
+    assert direction_consistency([sig("long", "a", 1), sig("long", "b", 2)]) == (1.0, 1)
+    assert direction_consistency([sig("long", "a", 1), sig("short", "b", 2)]) == (0.5, 1)
+    assert direction_consistency([sig("long", "a", 1)]) == (None, 0)

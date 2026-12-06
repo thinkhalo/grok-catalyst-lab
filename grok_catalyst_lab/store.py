@@ -127,6 +127,10 @@ class LabStore:
         ).fetchone()
         return row is not None
 
+    def scan_dates(self, mode: str) -> set[str]:
+        rows = self._conn.execute("SELECT DISTINCT as_of FROM signals WHERE mode = ?", (mode,)).fetchall()
+        return {row[0] for row in rows}
+
     def add_comparison(self, signal_id: int, payload: dict[str, Any]) -> None:
         self._conn.execute(
             "INSERT INTO comparisons (signal_id, created_at, payload_json) VALUES (?, ?, ?)",

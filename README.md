@@ -46,7 +46,8 @@ What I read from it:
 - By ticker: NVDA 7 hits of 11, MSFT 2 of 6, BTC-USD 2 of 4, AAPL 0 of 4, ETH-USD 0 of 6.
 - Grok went flat on 40 of 75 calls. It said "no trade" more often than it picked a side.
 - About one in six quotes in a thesis does not appear in the cited post, and 8 theses state a percent that no cited post contains. That is the failure the lab was built to catch, and on real calls it shows up.
-- Backfill covers 2026-11-09 to 2026-11-26, 14 of the 17 weekdays I planned. The xAI account hit its credit or spending limit partway through, so 2026-11-27, 11-30 and 12-01 were not scanned. The backfill workflow skips dates already logged, so rerunning it fills them in.
+- Backfill covers 2026-11-09 to 2026-11-26, 14 of the planned weekdays. The next three scans (2026-11-27, 11-30 and 12-01) failed with HTTP 403 and the message "your team has either used all available credits or reached its monthly spending limit". That is the xAI account, not the code, so retrying cannot fix it. The backfill now recognizes that error, stops straight away with a clear message, and keeps every day already saved. Other errors (timeouts, 429, 5xx) are retried with waits of 20, 60 and 120 seconds, and a day that still fails does not stop the others. Dates already logged are skipped, so rerunning the workflow after the account is topped up fills in the gap.
+- Rerun consistency is not measured yet. It needs repeat scans of the same day, which the same credit limit blocked. The workflow has a `rerun_days` input for it, described below.
 
 ### How the backfill avoided lookahead
 
@@ -173,6 +174,8 @@ Two workflows run on GitHub Actions with the `XAI_API_KEY` repo secret, which is
 - `daily-radar.yml` scans the public demo watchlist every weekday, scores the log, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). See the [latest runs](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/daily-radar.yml).
 - `backfill.yml` is a manual run (`workflow_dispatch`) that scans past weekdays with a strict as-of date, so the scorecard has real scored calls instead of waiting weeks. It skips dates already logged. Details on lookahead are under [Live results](#live-results).
 
+A rerun is a second scan of a day that already has one, with the same as-of date, window and rules. Reruns are kept out of the hit rate so no call is counted twice. They only feed the rerun consistency line, which compares the direction (long, short or flat) of each ticker across the repeated scans. Wording is not compared, because two runs never phrase a thesis the same way.
+
 Both end by running `scripts/score_live.sh`, which scores `data/calls.db` with yfinance, checks the cited posts, and writes `docs/index.html`. It also builds the invented fixture database so the page shows the fixture section next to the live one.
 
 The first daily run was Dec 5, 2026, with five calls that are still pending. Swing calls are entered at the first close after the as-of date and scored three closes after that entry, so a call needs four closes in total. Until then the scorecard shows "pending, scored after 3 closes" with the date it should score, rather than a blank.
@@ -181,6 +184,7 @@ Commands for the same flow:
 
 ```bash
 python -m grok_catalyst_lab radar backfill --from 2026-11-09 --to 2026-12-01
+python -m grok_catalyst_lab radar backfill --rerun --from 2026-11-09 --to 2026-12-04 --max-scans 6
 python -m grok_catalyst_lab lab score --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
 python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.db --html --out docs/index.html
 ```

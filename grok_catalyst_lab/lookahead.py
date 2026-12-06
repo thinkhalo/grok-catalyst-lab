@@ -55,7 +55,7 @@ def post_time(identifier: int) -> datetime:
 def cutoff_for(mode: str, as_of: str) -> datetime:
     """Backfill sees only posts before the as-of day. A daily scan sees the as-of day up to its run time."""
     day = date.fromisoformat(as_of)
-    if mode != "backfill":
+    if mode not in ("backfill", "rerun"):
         day = day + timedelta(days=1)
     return datetime(day.year, day.month, day.day, tzinfo=_EASTERN)
 

@@ -31,7 +31,9 @@ from grok_catalyst_lab.radar import (
 )
 from grok_catalyst_lab.report import render_html, render_markdown
 from grok_catalyst_lab.site import LiveMeta, render_site
-from grok_catalyst_lab.scoring import build_scorecard
+from dataclasses import replace
+
+from grok_catalyst_lab.scoring import build_scorecard, direction_consistency
 from grok_catalyst_lab.store import LabStore
 from grok_catalyst_lab.xai_client import XaiClient, client_from_env
 
@@ -71,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
     backfill.add_argument("--watchlist", type=Path, default=DEFAULT_WATCHLIST)
     backfill.add_argument("--lookback-days", type=int, default=7)
     backfill.add_argument("--max-scans", type=int, default=0, help="Stop after this many new scans. 0 means no cap.")
+    backfill.add_argument(
+        "--rerun",
+        action="store_true",
+        help="Repeat scans of dates that already have one, to measure rerun consistency. Dates are spread evenly.",
+    )
     backfill.add_argument("--db", type=Path, default=DEFAULT_DB)
     backfill.set_defaults(func=_backfill)
 
@@ -144,6 +151,22 @@ def _scan(args: argparse.Namespace) -> int:
     return 0
 
 
+RETRY_WAITS = (20, 60, 120)
+
+
+def out_of_credits(exc: Exception) -> bool:
+    """True for the 403 xAI sends when the team has no credits or hit its spending limit."""
+    text = str(exc).lower()
+    return "credits" in text or "spending limit" in text
+
+
+def _spread(items: list[str], count: int) -> list[str]:
+    if count <= 0 or len(items) <= count:
+        return items
+    step = (len(items) - 1) / (count - 1) if count > 1 else 0
+    return [items[round(index * step)] for index in range(count)]
+
+
 def _backfill(args: argparse.Namespace) -> int:
     dates = weekdays(args.start, args.end)
     if not dates:
@@ -151,19 +174,24 @@ def _backfill(args: argparse.Namespace) -> int:
     watchlist = load_watchlist(args.watchlist)
     client = client_from_env()
     store = LabStore(args.db)
-    done = skipped = failed = 0
+    mode = "rerun" if args.rerun else "backfill"
+    if args.rerun:
+        base, existing = store.scan_dates("backfill"), store.scan_dates("rerun")
+        todo = _spread([day for day in dates if day in base and day not in existing], args.max_scans)
+        skipped = sum(1 for day in dates if day not in todo)
+    else:
+        done_dates = store.scan_dates("backfill")
+        todo = [day for day in dates if day not in done_dates]
+        skipped = len(dates) - len(todo)
+        if args.max_scans:
+            todo = todo[: args.max_scans]
+    done = failed = 0
     spent = 0
+    out_of_money = False
     try:
-        for as_of in dates:
-            if store.has_scan("backfill", as_of):
-                skipped += 1
-                print(f"backfill {as_of}: already logged, skipped")
-                continue
-            if args.max_scans and done >= args.max_scans:
-                print(f"backfill: stopped at --max-scans {args.max_scans}")
-                break
+        for as_of in todo:
             scan = None
-            for attempt in (1, 2):
+            for attempt in range(len(RETRY_WAITS) + 1):
                 try:
                     scan = scan_live(
                         client,
@@ -171,12 +199,20 @@ def _backfill(args: argparse.Namespace) -> int:
                         as_of=as_of,
                         lookback_days=args.lookback_days,
                         strict_asof=True,
+                        rerun=args.rerun,
                     )
                     break
                 except Exception as exc:
-                    print(f"backfill {as_of}: attempt {attempt} failed: {public_error(exc)}")
-                    if attempt == 1:
-                        time.sleep(20)
+                    print(f"backfill {as_of}: attempt {attempt + 1} failed: {public_error(exc)}")
+                    if out_of_credits(exc):
+                        out_of_money = True
+                        break
+                    if attempt < len(RETRY_WAITS):
+                        time.sleep(RETRY_WAITS[attempt])
+            if out_of_money:
+                failed += 1
+                print("backfill: the xAI team is out of credits or at its spending limit. Stopping. Rerun after topping up.")
+                break
             if scan is None:
                 failed += 1
                 continue
@@ -187,12 +223,12 @@ def _backfill(args: argparse.Namespace) -> int:
             spent += cost
             summary = " ".join(f"{idea.ticker}:{idea.direction}" for idea in scan.ideas)
             print(
-                f"backfill {as_of}: logged {len(ids)} call(s) [{summary}] "
+                f"{mode} {as_of}: logged {len(ids)} call(s) [{summary}] "
                 f"window {scan.search_from}..{scan.search_to} cost ${cost / 1e10:.3f}"
             )
     finally:
         store.close()
-    print(f"backfill done: {done} scanned, {skipped} skipped, {failed} failed, spend ${spent / 1e10:.2f}")
+    print(f"{mode} done: {done} scanned, {skipped} skipped, {failed} failed, spend ${spent / 1e10:.2f}")
     return 1 if failed else 0
 
 
@@ -275,6 +311,13 @@ def _findings_for(store: LabStore) -> list[Finding]:
     ]
 
 
+def _live_card(store: LabStore):
+    card = _card_for(store, {"live", "backfill"})
+    reruns = [item for item in store.signals() if item.mode in {"backfill", "rerun"}]
+    rate, groups = direction_consistency(reruns)
+    return replace(card, consistency=rate, repeated_groups=groups)
+
+
 def _card_for(store: LabStore, modes: set[str] | None):
     signals = [item for item in store.signals() if modes is None or item.mode in modes]
     keep = {item.id for item in signals}
@@ -292,7 +335,7 @@ def _report(args: argparse.Namespace) -> int:
         if args.fixture_db is not None:
             if not args.html:
                 raise RuntimeError("--fixture-db is only for the HTML site page (add --html)")
-            live = _card_for(store, {"live", "backfill"})
+            live = _live_card(store)
             meta = _live_meta(store)
             fixture_store = LabStore(args.fixture_db)
             try:
@@ -314,13 +357,14 @@ def _report(args: argparse.Namespace) -> int:
 
 
 def _live_meta(store: LabStore) -> LiveMeta:
-    scans = [row for row in store.scans() if row["mode"] in ("live", "backfill")]
+    scans = [row for row in store.scans() if row["mode"] in ("live", "backfill", "rerun")]
     backfill = [row for row in scans if row["mode"] == "backfill"]
     daily = [row for row in scans if row["mode"] == "live"]
     models = sorted({row["model"] for row in scans})
     return LiveMeta(
         backfill_scans=len(backfill),
         daily_scans=len(daily),
+        rerun_scans=sum(1 for row in scans if row["mode"] == "rerun"),
         backfill_first=min((row["as_of"] for row in backfill), default=None),
         backfill_last=max((row["as_of"] for row in backfill), default=None),
         daily_first=min((row["as_of"] for row in daily), default=None),

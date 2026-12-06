@@ -73,6 +73,7 @@ def scan_live(
     as_of: str | None = None,
     lookback_days: int = 7,
     strict_asof: bool = False,
+    rerun: bool = False,
 ) -> ScanResult:
     """One live scan.
 
@@ -101,7 +102,7 @@ def scan_live(
         as_of=as_of_text,
         watchlist=list(watchlist),
         ideas=ideas,
-        mode="backfill" if strict_asof else "live",
+        mode=("rerun" if rerun else "backfill") if strict_asof else "live",
         model=client.model,
         input_hash=input_fingerprint(watchlist, as_of_text, "live", search_from=start, search_to=end),
         fixture_id="live",

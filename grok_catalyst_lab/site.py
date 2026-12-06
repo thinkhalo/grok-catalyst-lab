@@ -20,6 +20,7 @@ MAX_PENDING_ROWS = 40
 class LiveMeta:
     backfill_scans: int = 0
     daily_scans: int = 0
+    rerun_scans: int = 0
     backfill_first: str | None = None
     backfill_last: str | None = None
     daily_first: str | None = None
@@ -124,6 +125,8 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
         spans.append(
             f"{meta.backfill_scans} backfill scans, one per weekday from {meta.backfill_first} to {meta.backfill_last}"
         )
+    if meta.rerun_scans:
+        spans.append(f"{meta.rerun_scans} repeat scans of backfill days, used only for rerun consistency")
     if meta.daily_scans:
         span = (
             meta.daily_first
@@ -262,10 +265,14 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
         _list(
             [
                 (
-                    "Rerun consistency",
-                    _pct(card.consistency) if card.consistency is not None else "not measured yet: needs a repeat scan of the same day",
+                    "Rerun consistency (same direction)",
+                    (
+                        f"{_pct(card.consistency)} across {card.repeated_groups} repeated ticker-days"
+                        if card.consistency is not None
+                        else "not measured yet: needs a repeat scan of the same day"
+                    ),
                 ),
-                ("Shadow confirm agreement", "not run on live scans"),
+                ("Shadow confirm agreement", "not run on live scans: the review pass would need the same as-of limits as the scan"),
             ]
         )
     )

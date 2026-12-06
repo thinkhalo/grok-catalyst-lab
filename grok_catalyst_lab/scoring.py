@@ -202,6 +202,22 @@ def _consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
     return sum(rates) / len(rates), len(repeated)
 
 
+def direction_consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
+    """Share of repeated scans of the same day that agree on the call's direction.
+
+    Live theses are free text, so two runs never match word for word. The direction
+    is the part a trader acts on, so that is what is compared.
+    """
+    groups: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for signal in signals:
+        groups[(signal.input_hash, signal.ticker)].append(signal.direction)
+    repeated = [values for values in groups.values() if len(values) >= 2]
+    if not repeated:
+        return None, 0
+    rates = [Counter(values).most_common(1)[0][1] / len(values) for values in repeated]
+    return sum(rates) / len(rates), len(repeated)
+
+
 _QUOTE_STATUSES = {"supported", "missing_source", "excerpt_not_in_source", "locator_mismatch"}
 
 
