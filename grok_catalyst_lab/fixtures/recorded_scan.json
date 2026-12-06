@@ -1,0 +1,111 @@
+{
+  "disclaimer": "Invented model output for the offline demo. Names, posts, and figures are not real.",
+  "fixture_id": "demo-scan-2026-03-02",
+  "as_of": "2026-03-02",
+  "model": "grok-4.7",
+  "watchlist": ["ACME", "BOLT", "DEMO-USD"],
+  "tool_citation_urls": [
+    "https://example.test/x/demo_markets/1001",
+    "https://example.test/news/bolt-hearing",
+    "https://example.test/x/demo_chain/1002"
+  ],
+  "model_json": {
+    "ideas": [
+      {
+        "ticker": "ACME",
+        "direction": "long",
+        "thesis": "The cited demo post says ACME guided 15 percent above its own prior range, so this fixture leans long over a swing window.",
+        "sentiment": 0.7,
+        "confidence": 0.82,
+        "horizon": "swing",
+        "catalysts": [
+          {
+            "category": "guidance",
+            "summary": "Demo chatter says the next-quarter range was raised.",
+            "citation_ids": ["x-demo-acme-1"]
+          }
+        ],
+        "citations": [
+          {
+            "source_id": "x-demo-acme-1",
+            "kind": "x_post",
+            "locator": "https://example.test/x/demo_markets/1001",
+            "excerpt": "ACME guided 15 percent above its own prior range"
+          }
+        ]
+      },
+      {
+        "ticker": "BOLT",
+        "direction": "short",
+        "thesis": "The cited demo article says a hearing could delay the license review, so this fixture leans short over a swing window.",
+        "sentiment": -0.55,
+        "confidence": 0.66,
+        "horizon": "swing",
+        "catalysts": [
+          {
+            "category": "regulatory",
+            "summary": "A hearing may delay the license review.",
+            "citation_ids": ["news-demo-bolt-1"]
+          }
+        ],
+        "citations": [
+          {
+            "source_id": "news-demo-bolt-1",
+            "kind": "news",
+            "locator": "https://example.test/news/bolt-hearing",
+            "excerpt": "a hearing next month could delay BOLT's license review."
+          },
+          {
+            "source_id": "x-missing-9",
+            "kind": "x_post",
+            "locator": "https://example.test/x/missing/9",
+            "excerpt": "unexpected approval"
+          }
+        ]
+      },
+      {
+        "ticker": "DEMO-USD",
+        "direction": "long",
+        "thesis": "The cited post is being read as an 80% float transfer into an exchange, which this fixture treats as a long on-chain catalyst.",
+        "sentiment": 0.2,
+        "confidence": 0.35,
+        "horizon": "swing",
+        "catalysts": [
+          {
+            "category": "onchain",
+            "summary": "A large holder moved coins onto an exchange.",
+            "citation_ids": ["x-demo-coin-1"]
+          }
+        ],
+        "citations": [
+          {
+            "source_id": "x-demo-coin-1",
+            "kind": "x_post",
+            "locator": "https://example.test/x/demo_chain/1002",
+            "excerpt": "whales moved 80 percent of the float"
+          }
+        ]
+      }
+    ]
+  },
+  "scripted_advice": {
+    "ACME": {
+      "confirm": true,
+      "confidence": 0.74,
+      "size_fraction": 0.5,
+      "reasoning": "The recorded excerpt matches a guidance comment, so the offline reviewer keeps the idea."
+    },
+    "BOLT": {
+      "confirm": false,
+      "confidence": 0.41,
+      "size_fraction": 0,
+      "reasoning": "One cited id is not in the recorded source set, so the offline reviewer passes."
+    },
+    "DEMO-USD": {
+      "confirm": false,
+      "confidence": 0.33,
+      "size_fraction": 0,
+      "reasoning": "The quoted line is not in the recorded post, so the offline reviewer passes."
+    }
+  }
+}

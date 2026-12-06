@@ -1,0 +1,5 @@
+{
+  "name": "public-demo",
+  "note": "Widely followed symbols for a live scan. This list is not a portfolio and not a set of positions.",
+  "symbols": ["AAPL", "MSFT", "NVDA", "BTC-USD", "ETH-USD"]
+}

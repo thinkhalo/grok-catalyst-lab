@@ -1,0 +1,26 @@
+{
+  "disclaimer": "Invented posts and articles for the offline demo. They are not real sources.",
+  "sources": [
+    {
+      "source_id": "x-demo-acme-1",
+      "kind": "x_post",
+      "locator": "https://example.test/x/demo_markets/1001",
+      "author": "demo_markets",
+      "text": "Demo post only: ACME guided 15 percent above its own prior range for the next quarter."
+    },
+    {
+      "source_id": "news-demo-bolt-1",
+      "kind": "news",
+      "locator": "https://example.test/news/bolt-hearing",
+      "author": "demo_wire",
+      "text": "Demo article only: a hearing next month could delay BOLT's license review."
+    },
+    {
+      "source_id": "x-demo-coin-1",
+      "kind": "x_post",
+      "locator": "https://example.test/x/demo_chain/1002",
+      "author": "demo_chain",
+      "text": "Demo post only: a large holder moved DEMO-USD coins onto an exchange."
+    }
+  ]
+}

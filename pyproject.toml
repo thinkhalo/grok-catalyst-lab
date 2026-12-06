@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grok-catalyst-lab"
+version = "0.1.0"
+description = "Standalone Grok catalyst radar and trade-call quality lab."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["openai>=1.66.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+prices = ["yfinance>=0.2.40"]
+
+[project.scripts]
+grok-catalyst = "grok_catalyst_lab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["grok_catalyst_lab*"]
+
+[tool.setuptools.package-data]
+grok_catalyst_lab = ["fixtures/*.json"]
