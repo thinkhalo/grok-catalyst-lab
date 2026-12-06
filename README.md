@@ -189,6 +189,11 @@ python -m grok_catalyst_lab lab score --source yfinance --start 2026-10-01 --end
 python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.db --html --out docs/index.html
 ```
 
+## Findings and open eval
+
+- [x_search date filter finding](docs/FINDINGS_x_search_date_filter.md): in 14 dated backfill scans, 531 of 922 returned posts were written on or after the documented end of the window (`to_date` 00:00 UTC), and in one scan 27 posts were written up to 2 hours 50 minutes after the end of `to_date` even in US Eastern time. None was cited. `scripts/repro_x_search_cutoff.py` re-derives every number from the stored log with no API call.
+- [Open grounding eval](docs/GROUNDING_EVAL.md): `python -m grok_catalyst_lab eval grounding --input answers.json` grades any model's X-grounded answers (are the quotes really in the cited posts, are the percent figures supported). The published dataset has the 140 excerpts grok-4.7 cited, labeled. Baseline: 116 of 140 found in the post (82.86%), 8 unsupported percent figures in 6 answers.
+
 ## Grok Build mode
 
 The xAI API needs credits for every scan, and the account ran out partway through the backfill. Grok also ships its own agent platform, Grok Build, that comes with my plan. So I added a second way in: a Grok Build agent reads a saved file of X posts, writes the calls, and the lab checks them the same way it checks the API's.

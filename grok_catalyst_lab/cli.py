@@ -17,6 +17,7 @@ from grok_catalyst_lab.advisor import (
 )
 from grok_catalyst_lab.baseline import BaselineAdvisor
 from grok_catalyst_lab.build_mode import MODE, load_inputs, render_prompt, scan_from_calls, validate
+from grok_catalyst_lab.eval_grounding import grade, load_answers, load_posts, render_text
 from grok_catalyst_lab.grounding import Finding, check_all, load_corpus
 from grok_catalyst_lab.lookahead import audit_signal
 from grok_catalyst_lab.models import IdeaBatch, Outcome
@@ -34,7 +35,7 @@ from grok_catalyst_lab.radar import (
 )
 from grok_catalyst_lab.report import render_html, render_markdown
 from grok_catalyst_lab.site import LiveMeta, render_site
-from dataclasses import replace
+from dataclasses import asdict, replace
 
 from grok_catalyst_lab.scoring import build_scorecard, direction_consistency
 from grok_catalyst_lab.store import LabStore
@@ -110,6 +111,19 @@ def main(argv: list[str] | None = None) -> int:
 
     lab = sub.add_parser("lab", help="Score logged calls and write a report.")
     lab_sub = lab.add_subparsers(dest="action", required=True)
+
+    evaluate = sub.add_parser("eval", help="Open evals that grade any model's output.")
+    eval_sub = evaluate.add_subparsers(dest="action", required=True)
+    grounding_eval = eval_sub.add_parser(
+        "grounding",
+        help="Grade X-grounded answers: are the quoted excerpts in the cited posts, and are percent figures supported?",
+    )
+    grounding_eval.add_argument("--input", type=Path, required=True, help="Answers JSON, see docs/GROUNDING_EVAL.md.")
+    grounding_eval.add_argument("--posts", type=Path, default=None, help="Local post texts. Default: fetch from X oEmbed.")
+    grounding_eval.add_argument("--json", dest="as_json", action="store_true", help="Print the full result as JSON.")
+    grounding_eval.add_argument("--details", action="store_true", help="List every mismatch and unsupported figure.")
+    grounding_eval.add_argument("--fail-under", type=float, default=None, help="Exit 1 if the excerpt match rate is below this (0 to 1).")
+    grounding_eval.set_defaults(func=_eval_grounding)
     score = lab_sub.add_parser("score", help="Paper-trade calls and run grounding checks.")
     score.add_argument("--db", type=Path, default=DEFAULT_DB)
     score.add_argument("--prices", type=Path, default=DEFAULT_PRICES)
@@ -198,6 +212,23 @@ def _spread(items: list[str], count: int) -> list[str]:
         return items
     step = (len(items) - 1) / (count - 1) if count > 1 else 0
     return [items[round(index * step)] for index in range(count)]
+
+
+def _eval_grounding(args: argparse.Namespace) -> int:
+    doc = load_answers(args.input)
+    if args.posts is not None:
+        texts = load_posts(args.posts)
+        fetch = texts.get
+    else:
+        fetch = PostFetcher().text
+    report = grade(doc, fetch)
+    if args.as_json:
+        print(json.dumps({"summary": report.summary(), "results": [asdict(item) for item in report.results]}, indent=2))
+    else:
+        print(render_text(report, details=args.details))
+    if args.fail_under is not None and (report.excerpt_match_rate or 0.0) < args.fail_under:
+        return 1
+    return 0
 
 
 def _build(args: argparse.Namespace) -> int:

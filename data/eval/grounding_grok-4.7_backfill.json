@@ -1,0 +1,1272 @@
+{
+ "name": "grok-catalyst-lab backfill citations",
+ "model": "grok-4.7 (xAI Responses API, x_search)",
+ "source": "data/calls.db, backfill scans 2026-11-09 to 2026-11-26",
+ "labels": "match or mismatch, assigned by checking each excerpt against the real post text",
+ "answers": [
+  {
+   "id": "2026-11-09-AAPL",
+   "as_of": "2026-11-09",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "On Nov. 3, Mark Gurman wrote that Apple delivered a mixed outlook in its first quarterly report under CEO John Ternus, with narrower profit margins overshadowing an upbeat sales forecast. Earlier posts the same week said the quarter beat on EPS and revenue, while a separate note said the stock dropped on a margin guide even as December growth guidance was above the Street. Those cross-currents do not support a clean long or short from the sources.",
+   "citations": [
+    {
+     "post_id": "2117368716472017107",
+     "excerpt": "APPLE $AAPL JUST REPORTED EARNINGS EPS of $2.10 beating expectations of $1.98 Revenue of $114.5 beating expectations of $113.2B",
+     "label": "match"
+    },
+    {
+     "post_id": "2117383826628657521",
+     "excerpt": "$AAPL drops 3% on margin guide. Guides Dec growth to 7-10%. Street was at 6%. Negative was Margins guide of 45-46% vs. Street at 46.9%.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-09-MSFT",
+   "as_of": "2026-11-09",
+   "ticker": "MSFT",
+   "direction": "long",
+   "text": "A Nov. 2 post said Microsoft had just reported Azure growth of 48%, commercial contracts remaining of $677 billion, and quarterly net income of $36.6 billion, and used those figures to argue AI demand had not disappeared. No pre-Nov. 9 source in this search set supplied a fresh Microsoft-specific guidance cut or regulatory action. The cited print is constructive, but it rests on one commentary post.",
+   "citations": [
+    {
+     "post_id": "2117400246409965756",
+     "excerpt": "But look at what Microsoft just reported: Azure growth: +48% Commercial contracts remaining: $677 BILLION Quarterly net income: $36.6 BILLION",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "48%"
+   ]
+  },
+  {
+   "id": "2026-11-09-NVDA",
+   "as_of": "2026-11-09",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "Before Nov. 9, posts said Jensen Huang admitted an affair with a woman U.S. intelligence officials suspected of spying for China, and that Nvidia's board opened an independent probe while saying it had no reason to believe secrets were compromised and that Huang remains CEO. Other posts said House chairs sought a Nov. 18 briefing and that the incoming Senate Foreign Relations chairman would investigate. That governance and policy overhang is the supported near-term catalyst, even as a separate post called the forward multiple the cheapest in a decade.",
+   "citations": [
+    {
+     "post_id": "2119533279779197266",
+     "excerpt": "Nvidia CEO Jensen Huang ADMITTED to an affair with a woman U.S. intelligence officials suspected of spying for China, Axios reports. Nvidia's board opened an independent probe and says it has no reason to believe U.S. national security or company secrets were compromised. Huang remains CEO.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2119167894152220826",
+     "excerpt": "The incoming Chairman of the Senate Foreign Relations Committee says he will investigate Nvidia CEO Jensen Huang allegedly getting honey trapped by an alleged Chinese spy",
+     "label": "match"
+    },
+    {
+     "post_id": "2118940427617477109",
+     "excerpt": "NVIDIA CEO has been summoned before congress on Nov 18 to explain ties to alleged Chinese spy. The Republican chairs of three House committees have now asked for a closed-door briefing on Huang's contacts with Alice Huang",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-09-BTC-USD",
+   "as_of": "2026-11-09",
+   "ticker": "BTC-USD",
+   "direction": "short",
+   "text": "A Nov. 8 post said U.S. spot Bitcoin ETFs saw $1.92 billion in net outflows from Oct. 30 through Nov. 6, including $1.44 billion from BlackRock's IBIT over six trading days. Another post reported a $430.2 million spot-ETF outflow on Nov. 5. Whale-buy posts also appeared, so the cleaner cited catalyst is continued ETF redemption pressure rather than a single wallet print.",
+   "citations": [
+    {
+     "post_id": "2119263536191058090",
+     "excerpt": "Investors pulled $1.44 BILLION from BlackRock's Bitcoin ETF $IBIT alone over six straight trading days. U.S. spot Bitcoin ETFs saw $1.92B in net outflows from Oct. 30 through Nov. 6.",
+     "label": "match"
+    },
+    {
+     "post_id": "2118598154262364339",
+     "excerpt": "Bitcoin spot ETFs recorded a net outflow of $430.2M on November 5. BlackRock clients sold $105,000,000 worth of bitcoin",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-09-ETH-USD",
+   "as_of": "2026-11-09",
+   "ticker": "ETH-USD",
+   "direction": "flat",
+   "text": "Pre-Nov. 9 posts described large ETH whale buys and leveraged longs, including one wallet spending 37.96 million USDC to buy 16,658 ETH. Those prints show buying interest, but this search set did not return a pre-Nov. 9 ETF-flow or regulatory figure that would turn the wallet activity into a supported directional call.",
+   "citations": [
+    {
+     "post_id": "2117571489029390508",
+     "excerpt": "A whale is going long on $ETH and $HYPE right now. He has opened: $33,000,000 ETH long with 15x leverage",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-10-AAPL",
+   "as_of": "2026-11-10",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "Posts report Apple beat estimates with revenue of $114.5B versus $113.4B and EPS of $2.10 versus $1.98, with iPhone revenue of $57.6B, yet the stock fell around 3% after hours on December-quarter guidance concerns including gross margin of 45-46% below expectations due to memory costs. Other posts stated the December revenue guidance of 7-10% year-over-year growth was better than the Street's 6% expectation and that shares later reached an all-time high with a $5.12T market cap. Sources show mixed reactions and do not support a clear directional call.",
+   "citations": [
+    {
+     "post_id": "2119506485793460424",
+     "excerpt": "Apple beats earnings expectations, but the stock is still down. Revenue: $114.5B vs $113.4B expected EPS: $2.10 vs $1.98 expected iPhone revenue: $57.6B ... fell around 3% after hours. The concern? December-quarter guidance came in below expectations.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2119388731165782258",
+     "excerpt": "Revenue: $114.5B (est. $113.4B) EPS: $2.10 (est. $1.98) iPhone: $57.6B ... After hours: \u2248 \u22123% December-quarter guide: Revenue +7\u201310% YoY \u00b7 Gross margin 45\u201346% (below expectations, memory costs)",
+     "label": "match"
+    },
+    {
+     "post_id": "2117408814563574040",
+     "excerpt": "Investors are missing the bigger point: $AAPL's December revenue guidance was better than the Street expected. That\u2019s more important than slightly softer margin guidance.",
+     "label": "match"
+    },
+    {
+     "post_id": "2118051640729293256",
+     "excerpt": "$AAPL hits all time high. Now $5.12T cap. ... positive December quarter revenue guide, up 7-10% yy vs Street at up 6%.",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "6%"
+   ]
+  },
+  {
+   "id": "2026-11-10-MSFT",
+   "as_of": "2026-11-10",
+   "ticker": "MSFT",
+   "direction": "flat",
+   "text": "One report stated Microsoft cut its annual AI capital spending forecast by $5B after third-party data center delays. Another stated Microsoft is winding down a deal to rent AI computing power from Oracle, chose not to renew, and scaled back use of capacity running on an older generation of Nvidia chips. These items reflect spending adjustments but the sources do not support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2118086916125942010",
+     "excerpt": "JUST IN: Microsoft cut its annual AI capital spending forecast by $5B after third-party data center delays.",
+     "label": "match"
+    },
+    {
+     "post_id": "2118773085159534828",
+     "excerpt": "Microsoft is winding down a deal to rent AI computing power from Oracle. Microsoft chose not to renew the contract and has scaled back its use over recent months. ... the Oracle capacity ran on an older generation of Nvidia chips",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-10-NVDA",
+   "as_of": "2026-11-10",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "Posts from November 8 reported that Nvidia's board launched an independent investigation into CEO Jensen Huang over a reported affair with a suspected Chinese spy and Chinese intelligence targeting. A related post noted the board position that there is no reason to believe national security was compromised. This constitutes a negative corporate catalyst.",
+   "citations": [
+    {
+     "post_id": "2119568048642269634",
+     "excerpt": "Nvidia Board Launches Independent Investigation of CEO Jensen Huang Over Reported Chinese Intelligence Targeting.",
+     "label": "match"
+    },
+    {
+     "post_id": "2119565682803195913",
+     "excerpt": "Nvidia has launched an independent investigation into CEO Jensen Huang after he admitted to having an affair with a suspected Chinese spy.",
+     "label": "match"
+    },
+    {
+     "post_id": "2119526200674574741",
+     "excerpt": "the current position of the NVIDIA board is that there\u2019s \u201cno reason to believe that national security was compromised\u201d by Jensen Huang having an affair with a Chinese spy.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-10-BTC-USD",
+   "as_of": "2026-11-10",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "A post quoted Van Eck saying Democrats will not stop Bitcoin from new all-time highs, that BTC is regulated with regulation set, and that the firm is bullish. A separate post reported a whale opened a $68,100,000 Bitcoin short position with liquidation price $91,193. The sources conflict and do not support a single direction.",
+   "citations": [
+    {
+     "post_id": "2118154205768581276",
+     "excerpt": "VAN ECK JUST SAID DEMOCRATS WILL ABSOLUTELY NOT STOP #BITCOIN FROM HITTING NEW ALL-TIME HIGHS \"BTC IS REGULATED. ALL THE REGULATION IS SET.\" \"WE ARE BULLISH ON BTC\"",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2119122111692415253",
+     "excerpt": "A whale just opened a $68,100,000 bitcoin:native short position. Liquidation Price: $91,193",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-10-ETH-USD",
+   "as_of": "2026-11-10",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "Posts reported a whale opening a $33,000,000 ETH long with 15x leverage and another whale opening a $45 million ETH long with 25x leverage after prior profitable trades. A further post stated a whale bought $7,410,000 in ETH and accumulated $30,000,000 in Ethereum over the week. These on-chain reports show large-holder buying and long positioning.",
+   "citations": [
+    {
+     "post_id": "2117571489029390508",
+     "excerpt": "A whale is going long on $ETH ... $33,000,000 ETH long with 15x leverage",
+     "label": "match"
+    },
+    {
+     "post_id": "2118598539815354550",
+     "excerpt": "A whale has opened a $45 Million $ETH long with 25x leverage. Previously, he has taken 10 trades and closed all of them in profit",
+     "label": "match"
+    },
+    {
+     "post_id": "2119086990264332488",
+     "excerpt": "A MYSTERIOUS WHALE HAS JUST BOUGHT $7,410,000 IN $ETH TODAY. IN THIS WEEK ALONE IT ACCUMULATED $30,000,000 IN ETHEREUM.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-13-AAPL",
+   "as_of": "2026-11-13",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "On Nov 8, a post said Apple's Q4 revenue and EPS beat estimates and iPhone was a slight beat, but the shares were about 3% lower after hours. The same post said the December-quarter guide was revenue up 7-10% year over year with gross margin of 45-46%, below expectations because of memory costs. A Nov 11 post only notes 2026 stock performance of +30%, which does not add a fresh directional catalyst.",
+   "citations": [
+    {
+     "post_id": "2119388731165782258",
+     "excerpt": "Apple $AAPL Q4 earnings are out \u2022 Revenue: $114.5B (est. $113.4B) \u2022 EPS: $2.10 (est. $1.98) \u2022 iPhone: $57.6B (slight beat) After hours: \u2248 \u22123% December-quarter guide: Revenue +7\u201310% YoY \u00b7 Gross margin 45\u201346% (below expectations, memory costs)",
+     "label": "match"
+    },
+    {
+     "post_id": "2120548315628495078",
+     "excerpt": "Apple stock performance: 2023: +48% 2024: +30% 2025: +8.5% 2026: +30%",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-13-MSFT",
+   "as_of": "2026-11-13",
+   "ticker": "MSFT",
+   "direction": "flat",
+   "text": "On Nov 12, Microsoft 365 Status said it was investigating reports that users could not access Exchange Online mailboxes in the Americas. A later status post the same day said the elevated load was not from more traffic but from servers that were unexpectedly unavailable. Neither post reports a price move, guidance change, or earnings update, so they do not support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2120938282204688468",
+     "excerpt": "We're investigating reports of users experiencing issues accessing Exchange Online mailboxes through multiple connection methods in the Americas.",
+     "label": "match"
+    },
+    {
+     "post_id": "2120962673911181437",
+     "excerpt": "We determined the elevated load isn't driven by an increase in traffic, but by a number of servers being unexpectedly unavailable; straining the remaining infrastructure.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-13-NVDA",
+   "as_of": "2026-11-13",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "Posts from Nov 9 said Nvidia shares plunged after images tied to Jensen Huang and an alleged Chinese spy lover circulated, while prediction markets priced a rising chance he leaves as CEO and Nvidia still said he would remain CEO. On Nov 11, posts said the board was reportedly preparing to oust him and that the stock fell from a $173.86 close to $158.89, with large notional losses cited in the shares and perpetual futures. By late Nov 12, Dan Ives named Tim Cook as the best CEO candidate and Trump was asked whether Huang should have stepped down, so leadership uncertainty is the supported catalyst.",
+   "citations": [
+    {
+     "post_id": "2119807235471937585",
+     "excerpt": "BREAKING: Nvidia stock plunges nearly -5% as images of Jensen Huang and his Chinese spy lover surface 35% chance Jensen leaves as CEO before 2028",
+     "label": "match"
+    },
+    {
+     "post_id": "2119859511515296029",
+     "excerpt": "HUANG DROPS OUT OF AI EVENTS. EXIT ODDS AT 44%. Prediction markets now price a 44% chance Huang leaves Nvidia before 2028. Nvidia maintains he will remain CEO.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2120656700743045517",
+     "excerpt": "Nvidia\u2019s board is reportedly getting ready to OUST Jensen Huang... The stock closed at $173.86, then cratered 8.61% to $158.89 once the report hit.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2120657092495204570",
+     "excerpt": "BREAKING: Jensen Huang to be fired as Nvidia CEO after he had affairs with Chinese spy and Nvidia executive Over $250,000,000,000.00 wiped from Nvidia perpetual futures",
+     "label": "match"
+    },
+    {
+     "post_id": "2121007393542689062",
+     "excerpt": "We believe the best CEO candidate for Nvidia is Tim Cook as we discussed the last few days",
+     "label": "match"
+    },
+    {
+     "post_id": "2121026397741482188",
+     "excerpt": "Asked whether Huang should have stepped down as Nvidia CEO, Trump said: Well, the thing is, was the woman a spy?",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-13-BTC-USD",
+   "as_of": "2026-11-13",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "Whale Alert reported two large bitcoin transfers on Nov 12 to unknown wallets: 966 BTC from Galaxy Digital and 709 BTC from Coinbase Institutional. The posts give the amounts and dollar values but do not say the coins were sold or accumulated, so they do not support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2120990493429379184",
+     "excerpt": "966 $BTC (69,164,344 USD) transferred from Galaxy Digital to unknown new wallet",
+     "label": "match"
+    },
+    {
+     "post_id": "2120958056842363192",
+     "excerpt": "709 $BTC (50,817,519 USD) transferred from Coinbase Institutional to unknown wallet",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-13-ETH-USD",
+   "as_of": "2026-11-13",
+   "ticker": "ETH-USD",
+   "direction": "flat",
+   "text": "Whale Alert showed two-way Ethereum flow with Coinbase Institutional on Nov 10 and Nov 12, including 44,262 ETH and 36,190 ETH leaving the venue and 26,261 ETH and 33,430 ETH moving the other way. A dormant pre-mine address holding 2,155 ETH was also activated on Nov 9 after 11.3 years. The reported flows offset rather than point one direction.",
+   "citations": [
+    {
+     "post_id": "2120204182284075498",
+     "excerpt": "44,262 $ETH (89,522,698 USD) transferred from Coinbase Institutional to unknown new wallet",
+     "label": "match"
+    },
+    {
+     "post_id": "2120203930839752714",
+     "excerpt": "26,261 $ETH (53,101,759 USD) transferred from unknown wallet to Coinbase Institutional",
+     "label": "match"
+    },
+    {
+     "post_id": "2120892564903497998",
+     "excerpt": "36,190 $ETH (72,371,111 USD) transferred from Coinbase Institutional to unknown wallet",
+     "label": "match"
+    },
+    {
+     "post_id": "2120892457839730796",
+     "excerpt": "33,430 $ETH (66,851,734 USD) transferred from unknown wallet to Coinbase Institutional",
+     "label": "match"
+    },
+    {
+     "post_id": "2119914086817267758",
+     "excerpt": "A dormant pre-mine address containing 2,155 $ETH (4,575,753 USD) has just been activated after 11.3 years!",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-16-AAPL",
+   "as_of": "2026-11-16",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "Posts before November 16, 2026, note Apple saved $2.7 billion in taxes this year by routing profits through Singapore. No earnings, guidance, regulatory, or hype items in the sources support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2119801433159589982",
+     "excerpt": "Apple, $AAPL, saved $2.7 billion in taxes this year by routing up to $50 billion in profits through Singapore, according to filings reviewed by the Financial Times.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-16-MSFT",
+   "as_of": "2026-11-16",
+   "ticker": "MSFT",
+   "direction": "flat",
+   "text": "Microsoft shares decreased over 3% in under 30 minutes after Anthropic unveiled AI office tools taking direct aim at Excel, then partly recovered. The company said it will pay its own way for data centers and is spending about $117 billion this year on AI and cloud infrastructure. These points do not support a clear directional position.",
+   "citations": [
+    {
+     "post_id": "2120245357913543010",
+     "excerpt": "Microsoft $MSFT decreased over 3% in under 30 minutes after Anthropic unveils new AI office tools, taking direct aim at Excel.",
+     "label": "match"
+    },
+    {
+     "post_id": "2120843297975406943",
+     "excerpt": "Microsoft is spending about $117 billion this year on AI and cloud data centers, and says it will keep building.",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-16-NVDA",
+   "as_of": "2026-11-16",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "A commentator told NVDA investors to be prepared for the company to pull guidance when it reports Tuesday night and called that near-term negative. Other posts noted a major chip buyer raised its 2026 revenue forecast as a sign AI demand remains strong and that earnings should confirm accelerating demand. The explicit near-term negative guidance risk supports a short swing into the report.",
+   "citations": [
+    {
+     "post_id": "2121346239392575769",
+     "excerpt": "$NVDA investors, be prepared for them to pull guidance when they report Tuesday night. Near-term negative.",
+     "label": "match"
+    },
+    {
+     "post_id": "2120483761360191859",
+     "excerpt": "CoreWeave, one of Nvidia\u2019s biggest chip buyers, just raised its 2026 revenue forecast, a sign AI demand for Nvidia chips is still strong.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-16-BTC-USD",
+   "as_of": "2026-11-16",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "A dormant wallet moved 1,000 BTC ($73.8M) to Binance, which one post said does not confirm a sale even as it noted ETF outflows and price near $74K. BlackRock was reported as saying whales are moving BTC into its ETF at record levels amid security concerns. The sources do not support a unified long or short call.",
+   "citations": [
+    {
+     "post_id": "2120798822238675152",
+     "excerpt": "A Bitcoin wallet dormant for 4 YEARS just moved 1,000 BTC ($73.8M) to Binance. That doesn\u2019t confirm a sale but exchange deposits get attention, especially as BTC hovers near $74K and spot ETFs log a fifth straight day of outflows.",
+     "label": "match"
+    },
+    {
+     "post_id": "2120056233541636106",
+     "excerpt": "BlackRock says Bitcoin whales are moving BTC into its ETF at record levels amid rising security concerns.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-16-ETH-USD",
+   "as_of": "2026-11-16",
+   "ticker": "ETH-USD",
+   "direction": "flat",
+   "text": "One whale bought $72.5 million worth of ETH. Another dumped 16,700 ETH ($31M) in a single trade after earlier purchases at higher prices. Opposing whale flows in the sources do not support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2119720370618212834",
+     "excerpt": "A whale just bought $72.5 MILLION worth of $ETH today.",
+     "label": "match"
+    },
+    {
+     "post_id": "2121137825659932925",
+     "excerpt": "A whale just dumped 16,700 $ETH ($31M) in a single trade at $1,852.45.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-18-AAPL",
+   "as_of": "2026-11-18",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "A November 17 post noted trader positioning that included a short in Apple ahead of Nvidia earnings. No other posts published before November 18 supplied supported details on Apple-specific earnings, guidance, regulatory developments, or unusual hype that would justify a directional view.",
+   "citations": [
+    {
+     "post_id": "2122831116436431066",
+     "excerpt": "Trades into Nvidia $NVDA earnings were: -- Long Memory $DRAM -- Long SpaceX $SPCX -- Short Apple $AAPL",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-18-MSFT",
+   "as_of": "2026-11-18",
+   "ticker": "MSFT",
+   "direction": "short",
+   "text": "A post describes Microsoft spending $175 billion on AI while offering buyouts to 60,000 employees, followed 17 days later by a routine network update that took down Outlook, Teams, and Copilot across 74 countries and locked out 430 million users for 18 hours. The sequence points to operational strain tied to the spending shift.",
+   "citations": [
+    {
+     "post_id": "2121432549310578797",
+     "excerpt": "Microsoft is spending $175 billion on AI while offering buyouts to 60,000 employees. 17 days later, a routine network update took down Outlook, Teams, and Copilot across 74 countries. 430 million users were locked out for 18 hours",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-18-NVDA",
+   "as_of": "2026-11-18",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "Posts before November 18 report that Jensen Huang's exit left Colette Kress as interim CEO, with expectations she would rein in financing deals and one estimate that a pullback could remove $50 billion or more from the AI market. Separate coverage describes a circular financing structure whose off-balance-sheet commitments and guarantees reached approximately $530 billion.",
+   "citations": [
+    {
+     "post_id": "2122354900751270239",
+     "excerpt": "Nvidia\u2019s days as the AI industry\u2019s open checkbook look numbered, according to The Wall Street Journal. Interim CEO Colette Kress is expected to rein in the company\u2019s financing deals, and UBS estimates a pullback could take $50 billion or more out of the AI market.",
+     "label": "match"
+    },
+    {
+     "post_id": "2121726624890798271",
+     "excerpt": "According to a Wall Street Journal report, $NVDA built a circular AI financing machine under Jensen Huang: it guarantees loans/leases and invests in smaller cloud/AI players so they can buy its GPUs... Off-balance-sheet commitments & guarantees exploded to ~$530B ... Colette Kress (now interim CEO after Huang\u2019s exit)",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-18-BTC-USD",
+   "as_of": "2026-11-18",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "A post reports $185.4 million pulled from Bitcoin ETFs on a Friday and $1.065 billion in outflows for the week. Another post from the same period notes Wells Fargo increased its BlackRock spot Bitcoin ETF holdings substantially in a prior-quarter filing. The sources therefore show both outflow pressure and institutional accumulation without aligning on one direction.",
+   "citations": [
+    {
+     "post_id": "2121604751024615640",
+     "excerpt": "$185.4M pulled out of Bitcoin ETFs on Friday $1.065B in outflows this week",
+     "label": "match"
+    },
+    {
+     "post_id": "2122444965586542824",
+     "excerpt": "Wells Fargo disclosed 49.6 million shares of BlackRock\u2019s spot Bitcoin ETF currently worth $1.82 billion, making them the largest institutional BTC ETF holder. That\u2019s an ~200% increase from 24.4 million shares in Q2!",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-18-ETH-USD",
+   "as_of": "2026-11-18",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "Posts report that a $2.2 trillion manager partnered to bring Ethereum staking to institutional clients and that a $260 billion asset manager is using Ethereum as an official legal register for ownership of regulated funds. A separate post states whales closed 99 percent of their ETH shorts and increased ETH longs by over 400 percent.",
+   "citations": [
+    {
+     "post_id": "2121218545384329452",
+     "excerpt": "HUGE: \ud83c\uddfa\ud83c\uddf8 $2.2 trillion BNY partners with Figment to bring Ethereum $ETH staking to institutional clients.",
+     "label": "match"
+    },
+    {
+     "post_id": "2121237991007899963",
+     "excerpt": "A $260 BILLION ASSET MANAGER IS USING ETHEREUM AS AN OFFICIAL LEGAL REGISTER",
+     "label": "match"
+    },
+    {
+     "post_id": "2120871740263858615",
+     "excerpt": "Whales closed 99% of their $ETH SHORTS. And increased their $ETH LONGS by over 400%.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-19-AAPL",
+   "as_of": "2026-11-19",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "Apple hit $360 for the first time in history for a new all-time high and a $5.23 trillion valuation according to one post. A later post confirmed that Apple had outages affecting several of its services.",
+   "citations": [
+    {
+     "post_id": "2121256805913481492",
+     "excerpt": "Apple hits $360 for the first time in history, making a new ALL TIME HIGH. $AAPL is now worth $5.23 trillion",
+     "label": "match"
+    },
+    {
+     "post_id": "2122761287759184379",
+     "excerpt": "Apple $AAPL confirms outages affecting several of its services",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-19-MSFT",
+   "as_of": "2026-11-19",
+   "ticker": "MSFT",
+   "direction": "flat",
+   "text": "Microsoft said it will pay its own way to power its data centers and is spending about $117 billion this year on AI and cloud data centers. A separate post described Microsoft spending $175 billion on AI while offering buyouts to 60,000 employees, after which 430 million users were locked out for 18 hours.",
+   "citations": [
+    {
+     "post_id": "2120843297975406943",
+     "excerpt": "Microsoft is spending about $117 billion this year on AI and cloud data centers, and says it will keep building.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2121432549310578797",
+     "excerpt": "Microsoft is spending $175 billion on AI while offering buyouts to 60,000 employees. 430 million users were locked out for 18 hours",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-19-NVDA",
+   "as_of": "2026-11-19",
+   "ticker": "NVDA",
+   "direction": "short",
+   "text": "Nvidia did $115.8 billion in a quarter and guided $130 billion, with another post noting guidance raised to 75% growth in FY28 and the next quarter guided at $130 billion. Posts state the board does not want Jensen back and see risk of a significant guidance cut with China diversion allegations, while his firing is linked to a smuggling ring that may have made up as much as 20% ($43bn) of FY26 revenue.",
+   "citations": [
+    {
+     "post_id": "2123195443492622582",
+     "excerpt": "$NVDA just did $115.8B in a quarter, guided $130B, and trades at 9x forward.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122828072890077367",
+     "excerpt": "Guide raised to 75% growth in FY28, next quarter guided at $130bn",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2122505166435795317",
+     "excerpt": "THE BOARD DOESN'T WANT JENSEN BACK I SEE A MEANINGFUL RISK OF A SIGNIFICANT GUIDANCE CUT FOR NEXT YEAR WITH CHINA DIVERSION ALLEGATIONS",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2121098514881224800",
+     "excerpt": "the multi-billion dollar smuggling ring that may have made up as much as 20% ($43bn) of FY26 revenue",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-19-BTC-USD",
+   "as_of": "2026-11-19",
+   "ticker": "BTC-USD",
+   "direction": "short",
+   "text": "One post reported $185.4 million pulled out of Bitcoin ETFs on Friday and $1.065 billion in outflows this week. Another post reported that Bitcoin and Ethereum ETFs see $1.46 billion in outflows this week.",
+   "citations": [
+    {
+     "post_id": "2121604751024615640",
+     "excerpt": "$185.4M pulled out of Bitcoin ETFs on Friday $1.065B in outflows this week",
+     "label": "match"
+    },
+    {
+     "post_id": "2121571522234216492",
+     "excerpt": "Bitcoin and Ethereum ETFs see $1.46 billion in outflows this week.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-19-ETH-USD",
+   "as_of": "2026-11-19",
+   "ticker": "ETH-USD",
+   "direction": "flat",
+   "text": "A whale bought another 10,380 ETH and has accumulated 25,498 ETH while a different whale sold 6,532 ETH to cut losses. A post stated that Ethereum has been promoted to be an official source of records for ownership of regulated funds.",
+   "citations": [
+    {
+     "post_id": "2121146337446220217",
+     "excerpt": "bought another 10,380 $ETH ($19.91M) just 1 hour ago. The whale has now accumulated 25,498 $ETH ($49.44M)",
+     "label": "match"
+    },
+    {
+     "post_id": "2120761934622687318",
+     "excerpt": "the whale sold 6,532 $ETH ($13.62M) at $2,085 to cut losses, taking a ~$3.1M loss.",
+     "label": "match"
+    },
+    {
+     "post_id": "2121237991007899963",
+     "excerpt": "promoted Ethereum to be an official source of records for ownership of regulated funds in the UK.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-20-AAPL",
+   "as_of": "2026-11-20",
+   "ticker": "AAPL",
+   "direction": "flat",
+   "text": "Posts before 2026-11-20 do not show a fresh Apple earnings or guidance catalyst. MacRumors said iPhone Duo orders will now arrive before the holidays, and Gene Munster wrote that Elon called SpaceX phone rumors utterly false, framing that as good news for Apple and stating Apple will sell about 280 million iPhones in CY26. Those items do not support a long or short call.",
+   "citations": [
+    {
+     "post_id": "2122447276530655731",
+     "excerpt": "iPhone Duo Orders Will Now Arrive Before the Holidays",
+     "label": "match"
+    },
+    {
+     "post_id": "2122379947456987304",
+     "excerpt": "In July Elon said rumors of a $SPCX phone are \u201cutterly false.\u201d That\u2019s good news for Cupertino",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-20-MSFT",
+   "as_of": "2026-11-20",
+   "ticker": "MSFT",
+   "direction": "short",
+   "text": "A November 15 post said a Department of Labor Inspector General described Microsoft\u2019s H-1B investigation as still active, citing 1,262 labor applications from October 2025 through June 2026. A November 16 post said Outlook, Teams and Copilot went down in 74 countries for more than 12 hours on November 12. Those are negative items, but neither is a new earnings or guidance update.",
+   "citations": [
+    {
+     "post_id": "2122094542904275303",
+     "excerpt": "MICROSOFT IS STILL UNDER FEDERAL INVESTIGATION OVER H-1B FILINGS DURING ITS LAYOFFS",
+     "label": "match"
+    },
+    {
+     "post_id": "2122378438019268671",
+     "excerpt": "On November 12, Outlook, Teams and Copilot went down in 74 countries for more than 12 hours.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-20-NVDA",
+   "as_of": "2026-11-20",
+   "ticker": "NVDA",
+   "direction": "long",
+   "text": "November 17 posts said Nvidia reported Q3 revenue of $115.8 billion, up 103% year over year, and guided the next quarter to $130 billion versus $125.3 billion expected. The same window also described leadership uncertainty and CapEx skepticism even as revenue and adjusted EPS were said to have surged. The beat and higher guide support a long swing, with the leadership overhang limiting conviction.",
+   "citations": [
+    {
+     "post_id": "2122814223055012102",
+     "excerpt": "Revenue $115.8B, +103% YoY ... Q4 Guide of $130B",
+     "label": "match"
+    },
+    {
+     "post_id": "2122804606719885728",
+     "excerpt": "Revenue: 115.8B $ / 109.2B $ ... Next quarter outlook: 130B $ / 125.3B $",
+     "label": "match"
+    },
+    {
+     "post_id": "2122807898996957241",
+     "excerpt": "guiding for $130 billion in revenue next quarter. Revenue and adjusted EPS surged +103% and +106% year-over-year",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-20-BTC-USD",
+   "as_of": "2026-11-20",
+   "ticker": "BTC-USD",
+   "direction": "short",
+   "text": "Glassnode said whales were depositing about $55 million of bitcoin a day more than they withdraw, and Cointelegraph repeated that as built-up sell pressure. Later posts reported large spot Bitcoin ETF outflows, including about $2.6 billion in November and a $239.9 million net outflow on November 17. Those on-chain and flow items support a short swing rather than a reversal.",
+   "citations": [
+    {
+     "post_id": "2121999567805878493",
+     "excerpt": "Whales deposit about $55m of bitcoin:native a day more than they withdraw.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122155373192749257",
+     "excerpt": "Whales send about $55M more $BTC to exchanges than they withdraw each day",
+     "label": "match"
+    },
+    {
+     "post_id": "2123065229676257314",
+     "excerpt": "$2.6 BILLION out of $BTC ETFs this November!",
+     "label": "match"
+    },
+    {
+     "post_id": "2122923921897066968",
+     "excerpt": "Bitcoin spot ETFs recorded a net outflow of $239.9M on November 17.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-20-ETH-USD",
+   "as_of": "2026-11-20",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "A November 16 post said a whale bought $130 million of ETH over five days, and a November 17 post said ETH whales had ended bearish bets and were accumulating longs. A November 13 post said Baillie Gifford had promoted Ethereum to an official ownership register for regulated UK funds alongside BNY Mellon. The supported read is modestly bullish on accumulation and institutional use.",
+   "citations": [
+    {
+     "post_id": "2122246032079938022",
+     "excerpt": "A whale bought $130 MILLION worth of $ETH over the past 5 days.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122597552671654312",
+     "excerpt": "$ETH whales have ended their bearish bets and are now accumulating long positions.",
+     "label": "match"
+    },
+    {
+     "post_id": "2121237991007899963",
+     "excerpt": "We've now sort of promoted Ethereum to be an official source of records for ownership of regulated funds in the UK.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-23-AAPL",
+   "as_of": "2026-11-23",
+   "ticker": "AAPL",
+   "direction": "long",
+   "text": "Posts on Nov. 19 said Apple is working on its own AI agent to rival OpenAI and Anthropic, including a proactive agent and an autonomous agent aimed at those rivals and Meta. A Nov. 20 post said AAPL was at $5 trillion, up 27% year to date and barely off its all-time high while watching the AI selloff. A Nov. 22 post said AAPL had been immune from that selloff.",
+   "citations": [
+    {
+     "post_id": "2123537218329325606",
+     "excerpt": "APPLE IS WORKING ON OWN AI AGENT TO RIVAL OPENAI AND ANTHROPIC",
+     "label": "match"
+    },
+    {
+     "post_id": "2123533681747005495",
+     "excerpt": "$AAPL is building its own proactive AI agent to compete with $ANT and OpenAI",
+     "label": "match"
+    },
+    {
+     "post_id": "2123545709672624415",
+     "excerpt": "APPLE BUILDS AUTONOMOUS AI AGENT TO RIVAL OPENAI, ANTHROPIC, META",
+     "label": "match"
+    },
+    {
+     "post_id": "2123842735719535089",
+     "excerpt": "$AAPL at $5 trillion, +27% YTD and barely off all time high, watching the AI carnage",
+     "label": "match"
+    },
+    {
+     "post_id": "2124633522040373406",
+     "excerpt": "Siri sucks so bad that $AAPL has been immune from the AI selloff.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-23-MSFT",
+   "as_of": "2026-11-23",
+   "ticker": "MSFT",
+   "direction": "long",
+   "text": "On Nov. 17, posts said Microsoft unveiled six in-house AI models at Ignite, including MAI Code 2, described as delivering 98% of GPT-6.1 Sol\u2019s performance at 40% of the cost, and that the launch undercuts OpenAI and Anthropic on price. On Nov. 18, Microsoft\u2019s AI head was quoted saying the company is building its own frontier models and thinks it can catch the absolute frontier next year. A Nov. 20 post said he told colleagues to prepare for a possible future in which OpenAI cuts off Microsoft\u2019s access to its technology.",
+   "citations": [
+    {
+     "post_id": "2122758628545614185",
+     "excerpt": "$MSFT just unveiled six in-house AI models at Ignite including MAI Code 2 which delivers 98% of GPT-6.1 Sol\u2019s performance at 40% of the cost.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122757297227411717",
+     "excerpt": "Microsoft launches six in-house AI models to take on OpenAI and Anthropic, undercutting both on price.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122872832103534854",
+     "excerpt": "they\u2019re now building their own frontier models and think they can catch the absolute frontier next year.",
+     "label": "match"
+    },
+    {
+     "post_id": "2123762533643268167",
+     "excerpt": "Mustafa Suleyman has told colleagues the company should prepare for a possible future in which OpenAI cuts off Microsoft\u2019s access to its technology",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-23-NVDA",
+   "as_of": "2026-11-23",
+   "ticker": "NVDA",
+   "direction": "long",
+   "text": "Posts after the print said Nvidia reported $115.8 billion in revenue against $109 billion expected and $2.68 in EPS versus $2.47 expected. Other posts said the company generated $1.3 billion in revenue per day last quarter and is guiding for $130 billion in revenue next quarter, with revenue and adjusted EPS up 103% and 106% year over year and data-center revenue up 110%. Those posts also said share buybacks were expanded by another $150 billion.",
+   "citations": [
+    {
+     "post_id": "2122970983518666989",
+     "excerpt": "$115.8B in revenue against $109B expected and $2.68 EPS versus $2.47 expected",
+     "label": "match"
+    },
+    {
+     "post_id": "2122807898996957241",
+     "excerpt": "The company generated $1.3 billion in revenue per day last quarter and is now guiding for $130 billion in revenue next quarter.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2122809527665922120",
+     "excerpt": "Revenue grew 103% year-over-year. Adjusted EPS surged 106%. Data center revenue jumped 110%.",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "110%"
+   ]
+  },
+  {
+   "id": "2026-11-23-BTC-USD",
+   "as_of": "2026-11-23",
+   "ticker": "BTC-USD",
+   "direction": "short",
+   "text": "A Nov. 20 post reported that BlackRock\u2019s Bitcoin ETF IBIT had a Nov. 19 net flow of -8,715 Bitcoin, or -$541.08 million, on $2.6 billion of volume, and called it IBIT\u2019s largest daily outflow on record. Earlier posts said Wells Fargo more than doubled its IBIT stake in Q3 to 49.58 million shares worth $2.35 billion, and that BTC-equivalent holdings rose from 15,917 BTC to 30,553 BTC. The more recent cited print is a record daily outflow.",
+   "citations": [
+    {
+     "post_id": "2123656621616451852",
+     "excerpt": "11/19 BlackRock Bitcoin ETF $IBIT Net flow: -8,715 Bitcoin ($-541.08 million) ... IBIT's largest daily outflow on record (\u2013$541.1m)",
+     "label": "match"
+    },
+    {
+     "post_id": "2122592479409045559",
+     "excerpt": "WELLS FARGO MORE THAN DOUBLES ITS BLACKROCK BITCOIN ETF $IBIT STAKE TO 49.58 MILLION SHARES WORTH $2.35 BILLION",
+     "label": "match"
+    },
+    {
+     "post_id": "2122435808099795311",
+     "excerpt": "WELLS FARGO DOUBLES IBIT HOLDINGS IN Q3 BRINGING BTC EQUIVALENT HOLDINGS FROM 15,917 BTC TO 30,553 BTC",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-23-ETH-USD",
+   "as_of": "2026-11-23",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "A Nov. 17 post said ETH whales had ended bearish bets and were accumulating long positions, and that the whale-versus-retail delta had broken a four-month negative trend. The same day, a post said the first on-chain transactions of a publicly registered, GENIUS-compliant money market fund had occurred on Ethereum. On Nov. 21, a post said UBS and Chainlink had taken tokenized structured notes live on Ethereum in production.",
+   "citations": [
+    {
+     "post_id": "2122597552671654312",
+     "excerpt": "$ETH whales have ended their bearish bets and are now accumulating long positions.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122494100079604114",
+     "excerpt": "the very first on-chain transactions of a publicly registered, GENIUS-compliant money market fund, on Ethereum.",
+     "label": "match"
+    },
+    {
+     "post_id": "2124075883296063640",
+     "excerpt": "Congratulations to @UBS and @chainlink on taking tokenized structured notes live on @ethereum, in production.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-24-AAPL",
+   "as_of": "2026-11-24",
+   "ticker": "AAPL",
+   "direction": "long",
+   "text": "Posts report that Apple is building its own AI agent to compete with OpenAI and Anthropic, with a noted advantage in controlling device and personal context, and that the agent can control devices, browse the web, and write code.",
+   "citations": [
+    {
+     "post_id": "2123533681747005495",
+     "excerpt": "$AAPL is building its own proactive AI agent to compete with $ANT and OpenAI with a major advantage in already controlling device and personal context these agents need.",
+     "label": "match"
+    },
+    {
+     "post_id": "2123537218329325606",
+     "excerpt": "*APPLE IS WORKING ON OWN AI AGENT TO RIVAL OPENAI AND ANTHROPIC",
+     "label": "match"
+    },
+    {
+     "post_id": "2123533426586231133",
+     "excerpt": "JUST IN: Apple $AAPL is developing AI agent to rival OpenAI and Anthropic that can control devices, browse the web, and write code.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-24-MSFT",
+   "as_of": "2026-11-24",
+   "ticker": "MSFT",
+   "direction": "long",
+   "text": "Bill Ackman stated he remains bullish on Microsoft and believes the stock remains undervalued after purchasing deep-in-the-money options. A separate post relayed that Microsoft is determined to maintain positive operating cash flow according to Satya.",
+   "citations": [
+    {
+     "post_id": "2123153655687791029",
+     "excerpt": "We remain bullish on Microsoft and believe the stock remains undervalued.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2123352883102171370",
+     "excerpt": "Microsoft is determined to maintain positive operating cash flow. That's what Satya tells me.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-24-NVDA",
+   "as_of": "2026-11-24",
+   "ticker": "NVDA",
+   "direction": "long",
+   "text": "Posts reported Nvidia revenue of $115.8 billion against $109 billion expected and EPS of $2.68 versus $2.47 expected, with the interim CEO stating that momentum is real and demand is accelerating. Another post noted demand far exceeds supply and an expectation for revenue to grow approximately 75% year-over-year, up from 70%. A post referenced Jensen Huang's return to Nvidia.",
+   "citations": [
+    {
+     "post_id": "2122970983518666989",
+     "excerpt": "$115.8B in revenue against $109B expected and $2.68 EPS versus $2.47 expected",
+     "label": "match"
+    },
+    {
+     "post_id": "2122832509033742529",
+     "excerpt": "Our momentum is real. Our demand is accelerating. Our supply is growing. Our customers and our partners are with us. And employees are committed.",
+     "label": "match"
+    },
+    {
+     "post_id": "2122835908596846950",
+     "excerpt": "Demand far exceeds supply. We expect revenue to grow approximately 75% year-over-year, up from 70%.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2124881288444416480",
+     "excerpt": "As $BTC pumped following Jensen Huang's return to #Nvidia",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "75%",
+    "70%"
+   ]
+  },
+  {
+   "id": "2026-11-24-BTC-USD",
+   "as_of": "2026-11-24",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "Posts reported whales opening large Bitcoin short positions, including one of $129.3 million with 40x leverage and another of $126 million with 40x leverage. One post described a Bitcoin OG whale transferring over $270 million in stablecoins to Binance as big players buying the dip. Another reported a short of 1,000 BTC getting filled and the position down after price pumped following Jensen Huang's return.",
+   "citations": [
+    {
+     "post_id": "2122985997382320456",
+     "excerpt": "A whale has opened a $129.3 Million BTC short with 40x leverage",
+     "label": "match"
+    },
+    {
+     "post_id": "2124636632301363442",
+     "excerpt": "A whale just opened a massive Bitcoin short position worth $126,000,000 With 40x leverage",
+     "label": "match"
+    },
+    {
+     "post_id": "2124164269562622052",
+     "excerpt": "This Bitcoin OG whale just transferred over $270 million in stablecoins to Binance in the past 24 hours. BIG PLAYERS ARE BUYING THE DIP!",
+     "label": "match"
+    },
+    {
+     "post_id": "2124881288444416480",
+     "excerpt": "AguilaTrades placed limit orders to short 1,000 $BTC ($62.25M). As $BTC pumped following Jensen Huang's return to #Nvidia, his orders got filled, and he's now down $760K!",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-24-ETH-USD",
+   "as_of": "2026-11-24",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "A post reported that ETH whales have ended their bearish bets and are now accumulating long positions, with the whale versus retail delta rising rapidly after breaking a four-month negative trend. Another post reported four wallets withdrawing a total of 13,408 ETH worth $23.73 million from FalconX, Galaxy Digital, and OKX.",
+   "citations": [
+    {
+     "post_id": "2122597552671654312",
+     "excerpt": "$ETH whales have ended their bearish bets and are now accumulating long positions. The $ETH Whale vs Retail Delta has broken 4 months negative trend and is now rising rapidly.",
+     "label": "match"
+    },
+    {
+     "post_id": "2123253035371770345",
+     "excerpt": "Whales are accumulating $ETH! Four wallets withdrew a total of 13,408 $ETH ($23.73M) from FalconX, Galaxy Digital, and OKX.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-25-AAPL",
+   "as_of": "2026-11-25",
+   "ticker": "AAPL",
+   "direction": "long",
+   "text": "Reports state that Apple is developing its own AI agent to rival OpenAI and Anthropic. The agent is described as able to control devices, browse the web, and write code.",
+   "citations": [
+    {
+     "post_id": "2123537218329325606",
+     "excerpt": "APPLE IS WORKING ON OWN AI AGENT TO RIVAL OPENAI AND ANTHROPIC",
+     "label": "match"
+    },
+    {
+     "post_id": "2123533426586231133",
+     "excerpt": "Apple $AAPL is developing AI agent to rival OpenAI and Anthropic that can control devices, browse the web, and write code.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-25-MSFT",
+   "as_of": "2026-11-25",
+   "ticker": "MSFT",
+   "direction": "flat",
+   "text": "Microsoft AI CEO Mustafa Suleyman told colleagues to prepare for a possible future in which OpenAI cuts off access to its technology. Separately, CEO Satya Nadella said AI is why the company offered buyouts to about 60,000 employees instead of mass layoffs. Sources do not support a clear price direction.",
+   "citations": [
+    {
+     "post_id": "2123873262946156925",
+     "excerpt": "Microsoft CEO Satya Nadella says AI is why he offered buyouts to about 60,000 employees instead of another round of mass layoffs",
+     "label": "match"
+    },
+    {
+     "post_id": "2123762533643268167",
+     "excerpt": "Microsoft, $MSFT, AI CEO Mustafa Suleyman has told colleagues the company should prepare for a possible future in which OpenAI cuts off Microsoft\u2019s access to its technology",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-25-NVDA",
+   "as_of": "2026-11-25",
+   "ticker": "NVDA",
+   "direction": "long",
+   "text": "Nvidia reported revenue of $115.8B versus $109.5B estimated, EPS of $2.68 versus $2.44 estimated, Q4 guide of $130B versus $124.8B estimated, and raised 2027 growth outlook to 75% from 70%. Nvidia reinstated Jensen Huang as CEO, after which the stock surged in premarket trading.",
+   "citations": [
+    {
+     "post_id": "2122895633048608877",
+     "excerpt": "Revenue: $115.8B vs $109.5B est. (+103% y/y) EPS: $2.68 vs $2.44 est. Q4 guide: $130B vs $124.8B est. 2027 growth outlook raised to 75% from 70%",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2124870896309670030",
+     "excerpt": "Chip stocks surge premarket after Nvidia reinstates Jensen Huang as CEO, with Nasdaq 100 futures up 7%",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "70%"
+   ]
+  },
+  {
+   "id": "2026-11-25-BTC-USD",
+   "as_of": "2026-11-25",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "One report states a whale opened a $129.3 million BTC short with 40x leverage. Another states a whale opened a $126 million Bitcoin short with 40x leverage. Conflicting commentary on whether such positions indicate further downside means sources do not support a directional call.",
+   "citations": [
+    {
+     "post_id": "2122985997382320456",
+     "excerpt": "A whale has opened a $129.3 Million BTC short with 40x leverage",
+     "label": "match"
+    },
+    {
+     "post_id": "2124636632301363442",
+     "excerpt": "A whale just opened a massive Bitcoin short position worth $126,000,000 With 40x leverage",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-25-ETH-USD",
+   "as_of": "2026-11-25",
+   "ticker": "ETH-USD",
+   "direction": "long",
+   "text": "Whales have quietly absorbed over a billion in spot while retail and the ETFs have been selling into those bids. This occurs as sentiment shows capitulation with targets being lowered.",
+   "citations": [
+    {
+     "post_id": "2124152267368468679",
+     "excerpt": "whales have quietly absorbed over a billion in spot while retail and the ETFs puke into their bids",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-26-AAPL",
+   "as_of": "2026-11-26",
+   "ticker": "AAPL",
+   "direction": "long",
+   "text": "Posts report that Apple is building its own proactive AI agent to compete with Anthropic and OpenAI, with a major advantage in controlling device and personal context. Another post states Apple is developing an AI agent to rival OpenAI and Anthropic that can control devices, browse the web, and write code.",
+   "citations": [
+    {
+     "post_id": "2123533681747005495",
+     "excerpt": "$AAPL is building its own proactive AI agent to compete with $ANT and OpenAI with a major advantage in already controlling device and personal context these agents need.",
+     "label": "match"
+    },
+    {
+     "post_id": "2123533426586231133",
+     "excerpt": "JUST IN: Apple $AAPL is developing AI agent to rival OpenAI and Anthropic that can control devices, browse the web, and write code.",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-26-MSFT",
+   "as_of": "2026-11-26",
+   "ticker": "MSFT",
+   "direction": "short",
+   "text": "Posts report that Microsoft has declared a Code Red after a 24-hour outage exposed serious weaknesses in its systems, with the company rushing to fix them. Further reporting describes a Code Red drive to overhaul how it prevents and responds to major service failures after the outage exposed shortcomings in engineering systems and crisis response.",
+   "citations": [
+    {
+     "post_id": "2125264640552939533",
+     "excerpt": "BREAKING: Microsoft $MSFT has declared a \"Code Red\", per Reuters. Its 24-hour outage this month exposed serious weaknesses in its systems, and the company is now rushing to fix them.",
+     "label": "match"
+    },
+    {
+     "post_id": "2125336668786049462",
+     "excerpt": "JUST IN: Microsoft, $MSFT, has declared a \"Code Red\" drive to overhaul how it prevents and responds to major service failures after a 24-hour outage exposed shortcomings in its engineering systems and crisis response, per Reuters",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-26-NVDA",
+   "as_of": "2026-11-26",
+   "ticker": "NVDA",
+   "direction": "long",
+   "text": "A post states Nvidia beat on every line, with revenue hitting 115.8 billion up 103 percent and a raised fiscal 2028 growth target to 75 percent. Other posts note no signs of an AI overbuild after earnings, with compute fully utilized, Hopper GPUs recontracting at about 2x original pricing, cloud backlog growing another 500 billion, and a raised next year guide by 5 percent.",
+   "citations": [
+    {
+     "post_id": "2124128991699165635",
+     "excerpt": "Nvidia beat on every line. Revenue hit $ 115.8 billion, up 103%. It raised its fiscal 2028 growth target to 75%.",
+     "label": "mismatch"
+    },
+    {
+     "post_id": "2124670768680501697",
+     "excerpt": "I came out of $NVDA earnings still seeing no signs of an AI overbuild, with compute fully utilized, Hopper GPUs recontracting ~2x original pricing and cloud backlog growing another $500B.",
+     "label": "match"
+    },
+    {
+     "post_id": "2124883955208028284",
+     "excerpt": "with Nvidia raising next years guide by 5%. Even with China revenue that will get scrubbed the underlying message remains: we\u2019re early in AI.",
+     "label": "mismatch"
+    }
+   ],
+   "expected_unsupported_numbers": [
+    "103%",
+    "75%"
+   ]
+  },
+  {
+   "id": "2026-11-26-BTC-USD",
+   "as_of": "2026-11-26",
+   "ticker": "BTC-USD",
+   "direction": "flat",
+   "text": "Posts report CFTC staff guidance that regulated exchanges and clearinghouses can count BTC toward required financial resources, and that some regulated firms may count BTC toward financial-resource requirements. A separate post alerts to a whale opening a 42 million dollar BTC short position.",
+   "citations": [
+    {
+     "post_id": "2125246526046003609",
+     "excerpt": "JUST IN: \ud83c\uddfa\ud83c\uddf8 CFTC staff say regulated exchanges and clearinghouses can now count BTC toward their required financial resources",
+     "label": "match"
+    },
+    {
+     "post_id": "2125159809737695742",
+     "excerpt": "new staff guidance says some regulated firms may count BTC, ETH and stablecoins toward financial-resource requirements.",
+     "label": "match"
+    },
+    {
+     "post_id": "2124105579262247099",
+     "excerpt": "WHALE ALERT!! This whale just opened $42 MILLION $BTC short position",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  },
+  {
+   "id": "2026-11-26-ETH-USD",
+   "as_of": "2026-11-26",
+   "ticker": "ETH-USD",
+   "direction": "flat",
+   "text": "A post reports that UBS and Chainlink took tokenized structured notes live on Ethereum in production. CFTC-related guidance mentions the possibility of counting ETH toward financial-resource requirements for some regulated firms. Another post states a view that ETH will bleed out to the mid 100s over the next two years.",
+   "citations": [
+    {
+     "post_id": "2124075883296063640",
+     "excerpt": "Congratulations to @UBS and @chainlink on taking tokenized structured notes live on @ethereum, in production.",
+     "label": "match"
+    },
+    {
+     "post_id": "2125159809737695742",
+     "excerpt": "new staff guidance says some regulated firms may count BTC, ETH and stablecoins toward financial-resource requirements.",
+     "label": "match"
+    },
+    {
+     "post_id": "2123771126346072246",
+     "excerpt": "we will see ETH bleedout to mid 100s over the next 2 years",
+     "label": "match"
+    }
+   ],
+   "expected_unsupported_numbers": []
+  }
+ ]
+}
