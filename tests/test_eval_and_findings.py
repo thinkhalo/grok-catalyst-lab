@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,6 +70,55 @@ def test_published_dataset_matches_the_scorecard_baseline():
     assert len(cites) == 140
     assert sum(c["label"] == "match" for c in cites) == 116
     assert sum(len(a["expected_unsupported_numbers"]) for a in doc["answers"]) == 8
+
+
+def test_date_filter_repro_matches_the_client_and_needs_no_key(tmp_path):
+    import importlib.util
+    from grok_catalyst_lab.lookahead import post_time
+    from grok_catalyst_lab.xai_client import _search_tools
+
+    path = ROOT / "scripts" / "repro_x_search_date_filter.py"
+    source = path.read_text(encoding="utf-8")
+    assert "XAI_API_KEY" in source
+    assert "xai-" not in source.lower()
+    doc = (ROOT / "docs" / "x-search-date-filter-bug.md").read_text(encoding="utf-8")
+    assert source in doc
+
+    spec = importlib.util.spec_from_file_location("repro_x_search_date_filter", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    body = module.build_request("2026-11-11")
+    assert body["model"] == "grok-4.7"
+    assert body["max_turns"] == 3
+    assert body["tools"] == _search_tools("2026-11-11", "2026-11-12", web_search=False)
+    assert "web_search" not in json.dumps(body)
+    assert module.post_time(2120786255575224337) == post_time(2120786255575224337)
+    assert module.post_time(2120786255575224337).isoformat().startswith("2026-11-12T07:50:20")
+
+    clean_env = {key: value for key, value in os.environ.items() if not key.startswith("XAI_")}
+    printed = subprocess.run(
+        [sys.executable, str(path), "--print-request", "2026-11-11"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=clean_env,
+    )
+    assert json.loads(printed.stdout)["tools"] == body["tools"]
+    missing = subprocess.run(
+        [sys.executable, str(path), "2026-11-11"], capture_output=True, text=True, env=clean_env
+    )
+    assert missing.returncode == 2
+    assert "No request was sent" in missing.stderr
+    assert "xai-" not in (missing.stdout + missing.stderr).lower()
+
+    dest = tmp_path / "nested" / "raw.json"
+    secret = "test-secret-value"
+    module.save_raw(dest, body, {"citations": ["https://x.com/a/status/1"], "note": secret}, secret)
+    saved = json.loads(dest.read_text(encoding="utf-8"))
+    assert saved["request"]["tools"] == body["tools"]
+    assert saved["response"]["citations"] == ["https://x.com/a/status/1"]
+    assert secret not in dest.read_text(encoding="utf-8")
+    assert "[redacted]" in dest.read_text(encoding="utf-8")
 
 
 def test_x_search_repro_rederives_the_late_posts_offline():
