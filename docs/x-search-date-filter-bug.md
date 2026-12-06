@@ -1,6 +1,6 @@
 # x_search date filter returns posts outside the documented window
 
-Short bug note for the xAI `x_search` tool on the Responses API. The numbers below were re-derived from this repo's saved scan log (`data/calls.db`) by `scripts/repro_x_search_cutoff.py`. No new API call was made for this write-up. The longer table is in [FINDINGS_x_search_date_filter.md](FINDINGS_x_search_date_filter.md).
+Short bug note for the xAI `x_search` tool on the Responses API. The backfill numbers were re-derived from this repo's saved scan log (`data/calls.db`) by `scripts/repro_x_search_cutoff.py`. A live one-day check with `scripts/repro_x_search_date_filter.py` was run on 2026-12-06. The longer table is in [FINDINGS_x_search_date_filter.md](FINDINGS_x_search_date_filter.md).
 
 ## What was expected
 
@@ -33,7 +33,7 @@ The response lists URLs. It does not say which internal function returned each p
 
 This is 14 scans, one account, one model (`grok-4.7`), from 2026-11-02 through 2026-11-25 in the search windows. Other models or dates may differ.
 
-A fresh live call was not run for this note. There is no `XAI_API_KEY` in the environment that prepared it, and the earlier findings note says the account was out of credits, so the optional live check in `scripts/repro_x_search_cutoff.py` was not run then either. The counts above are from the saved responses, not from a new request.
+The counts above are from the saved backfill responses. A separate live check, run later, is in the next section.
 
 ## Workaround used here
 
@@ -45,6 +45,24 @@ Backfill does not trust the documented window. The code is `_strict_window` in `
 4. After the call, every cited post is dated from its id. A call that cites a post at or after as-of 00:00 US Eastern is dropped from scoring (`apply_lookahead_exclusions`). The code uses that id check to decide what gets scored.
 
 Daily scans are different. `_search_window` sets `to_date` to the day after the as-of date, which is what the docs say if `to_date` is exclusive. Those scans still get the id check, with the cutoff at the end of the as-of day in US Eastern. The 14-scan table above is backfill only.
+
+## Live check, 2026-12-06
+
+On Dec 6, 2026, about 2:44 PM US Central, `scripts/repro_x_search_date_filter.py` was run three times against the live API. Model `grok-4.7`, `max_turns` 3, only the `x_search` tool, and the Bitcoin prompt that is in the script ("keyword search only, no thread fetch"). Post times are decoded from the snowflake ids. Each call asked for one UTC day: `to_date` is the next calendar day, which the docs describe as `[from_date 00:00 UTC, to_date 00:00 UTC)`.
+
+| from_date | to_date | posts | on or after to_date 00:00 UTC | earliest (UTC) | latest (UTC) | latest, local |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-24 | 2026-11-25 | 20 | 20 | 2026-11-26 00:34:50 | 2026-11-26 04:57:55 | 2026-11-25 23:57:55 EST |
+| 2026-11-27 | 2026-11-28 | 28 | 28 | 2026-11-29 07:58:18 | 2026-11-29 07:59:57 | about 02:59 EST on Nov 29, which is 23:59 PST on Nov 28 |
+| 2026-11-30 | 2026-12-01 | 21 | 21 | 2026-12-02 04:57:57 | 2026-12-02 04:59:59.9 | 2026-12-01 23:59:59.9 EST |
+
+The 2026-11-24 call made 3 `x_search` calls and fetched 25 posts. The three API calls together made 11 `x_search` calls. `cost_in_usd_ticks` for the three calls adds up to about 5.74e9. In this repo that field is ten-billionths of a dollar, so the sum is about $0.57.
+
+No returned post was written before `from_date`. None of the 69 posts fell inside the requested half-open UTC day. Every one was on or after `to_date` 00:00 UTC.
+
+Inference, not a statement from the API: `x_search` appears to treat `to_date` as inclusive and to cut off at the end of that calendar day in a US timezone (US Eastern for the Nov 24 and Nov 30 windows, US Pacific for the Nov 27 window), then return the newest posts before that cutoff. The posts that come back sit about one day later than the window that was requested.
+
+The script prompt says keyword search only and no thread fetch. The response still does not name the internal function for each URL. A thread fetch could still explain a late post. What is harder to explain that way is that all three windows end in the last minutes of `to_date` in a US timezone.
 
 ## Environment
 
@@ -65,11 +83,12 @@ Save the script below, or run `scripts/repro_x_search_date_filter.py`. It reads 
 
 `--print-request` prints the JSON and does not call the network. That is how the request shape was checked against `_search_tools`: one `x_search` tool, `from_date` and `to_date` one day apart, `max_turns` 3, no `web_search`.
 
-The default day is 2026-11-11, the `to_date` of the scan that returned posts after the end of that Eastern day. The logged scan's window was 2026-11-05 to 2026-11-11 (seven days). This script asks for one day, 2026-11-11 to 2026-11-12, because that is the smallest window the docs define. It has not been executed against the API for this write-up.
+The default day is 2026-11-11, the `to_date` of the saved scan that returned posts after the end of that Eastern day. The logged scan's window was 2026-11-05 to 2026-11-11 (seven days). This script asks for one day, 2026-11-11 to 2026-11-12, because that is the smallest window the docs define. The live check above used the same script on three other days. `--save-raw PATH` writes the request body and the response JSON after a successful call. The key stays in the header and is redacted if it shows up in the file.
 
 ```bash
 python scripts/repro_x_search_date_filter.py --print-request
 XAI_API_KEY=... python scripts/repro_x_search_date_filter.py 2026-11-11
+XAI_API_KEY=... python scripts/repro_x_search_date_filter.py --save-raw /tmp/x-search-repro.json 2026-11-24
 ```
 
 ```python
@@ -102,10 +121,13 @@ See _search_tools in grok_catalyst_lab/xai_client.py.
   python scripts/repro_x_search_date_filter.py --print-request
   python scripts/repro_x_search_date_filter.py --print-request 2026-11-11
   XAI_API_KEY=... python scripts/repro_x_search_date_filter.py 2026-11-11
+  XAI_API_KEY=... python scripts/repro_x_search_date_filter.py --save-raw /tmp/x-search-repro.json 2026-11-24
 
 No request is sent unless XAI_API_KEY is set and --print-request is omitted.
-The counts in docs/x-search-date-filter-bug.md come from the saved scan log
-(scripts/repro_x_search_cutoff.py), not from running this script.
+--save-raw PATH writes the request body and the response JSON after a successful
+call. The API key is only a header, and if it appears in the saved text it is
+replaced. The older scan counts in docs/x-search-date-filter-bug.md come from
+data/calls.db. A live run of this script on 2026-12-06 is in that same note.
 """
 
 from __future__ import annotations
@@ -118,6 +140,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 API_URL = "https://api.x.ai/v1/responses"
 DEFAULT_MODEL = "grok-4.7"
@@ -220,6 +243,16 @@ def send(body: dict, key: str, timeout: float) -> dict:
         raise RuntimeError(f"HTTP {exc.code}: {_redact(detail, key)}") from None
 
 
+def save_raw(path: str, body: dict, payload: dict, key: str = "") -> None:
+    """Write the request body and response. The API key is not part of either."""
+    text = json.dumps({"request": body, "response": payload}, indent=2) + "\n"
+    if key:
+        text = text.replace(key, "[redacted]")
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+
+
 def report(body: dict, payload: dict) -> int:
     tool = body["tools"][0]
     start = datetime.fromisoformat(tool["from_date"]).replace(tzinfo=timezone.utc)
@@ -250,6 +283,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print the JSON body and exit. Does not read the API key or call the network.",
     )
+    parser.add_argument(
+        "--save-raw",
+        metavar="PATH",
+        help="After a successful call, write the request body and response JSON to PATH.",
+    )
     args = parser.parse_args(argv)
     model = os.environ.get("XAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     max_turns = int(os.environ.get("XAI_MAX_TURNS", "3") or "3")
@@ -267,6 +305,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"request failed: {_redact(str(exc), key)}", file=sys.stderr)
         return 1
+    if args.save_raw:
+        save_raw(args.save_raw, body, payload, key)
     return report(body, payload)
 
 
@@ -285,7 +325,11 @@ What I saw with grok-4.7 on POST https://api.x.ai/v1/responses. 14 backfill scan
 
 Of 922 posts in the citation URLs, counted once inside each scan and then summed across the 14 scans (796 different post ids; 126 show up in more than one scan), 531 were written on or after 00:00 UTC on to_date. That is 57.6% of the per-scan total, and it was true in all 14 scans. None were written before from_date 00:00 UTC. In 13 of the 14 scans the newest post was between 23:00 and 23:59 US Eastern on to_date, which fits a filter that treats to_date as inclusive and counts the day in US Eastern time, not as an exclusive UTC midnight. In the scan with to_date 2026-11-11, 27 posts were written after 2026-11-12 00:00 US Eastern (up to 07:50 UTC). The response does not say which internal function returned each URL, so those 27 could be thread fetches. The posts that land on to_date itself, in every scan, and stop just before midnight Eastern, are harder to explain that way.
 
-I have not re-run a live call for this note. The counts are re-derived from saved responses. A one-day repro that reads XAI_API_KEY from the environment is at scripts/repro_x_search_date_filter.py in https://github.com/thinkhalo/grok-catalyst-lab (also pasted in docs/x-search-date-filter-bug.md). It does not hardcode a key.
+On 2026-12-06, about 2:44 PM US Central, I ran that one-day script live three times (grok-4.7, max_turns 3, x_search only, the script's Bitcoin prompt). from_date 2026-11-24 / to_date 2026-11-25: 20 posts, all on or after to_date 00:00 UTC, from 2026-11-26 00:34:50 UTC to 04:57:55 UTC (latest 2026-11-25 23:57:55 EST); 3 x_search calls, 25 posts fetched. from_date 2026-11-27 / to_date 2026-11-28: 28 posts, all on or after to_date, from 2026-11-29 07:58:18 UTC to 07:59:57 UTC (about 02:59 EST on Nov 29, 23:59 PST on Nov 28). from_date 2026-11-30 / to_date 2026-12-01: 21 posts, all on or after to_date, from 2026-12-02 04:57:57 UTC to 04:59:59.9 UTC (2026-12-01 23:59:59.9 EST). None of the 69 posts was before from_date, and none was inside the requested UTC day. Three API calls, 11 x_search calls, cost_in_usd_ticks about 5.74e9 (about $0.57).
+
+My reading of those three windows, which the API does not confirm in words: to_date is being treated as inclusive and the day ends in a US timezone (Eastern for two windows, Pacific for one), and the posts returned are the newest ones before that cutoff, so the window is about one day late.
+
+The script reads XAI_API_KEY from the environment and does not hardcode a key. It is at scripts/repro_x_search_date_filter.py in https://github.com/thinkhalo/grok-catalyst-lab (also pasted in docs/x-search-date-filter-bug.md). --save-raw PATH writes the request and response JSON.
 
 Workaround I am using: set to_date to the day before the cutoff I actually want, turn web search off, tell the model not to open threads, and drop any call whose cited post id is dated on or after that cutoff (midnight US Eastern).
 ```

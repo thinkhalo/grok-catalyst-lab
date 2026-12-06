@@ -27,10 +27,13 @@ See _search_tools in grok_catalyst_lab/xai_client.py.
   python scripts/repro_x_search_date_filter.py --print-request
   python scripts/repro_x_search_date_filter.py --print-request 2026-11-11
   XAI_API_KEY=... python scripts/repro_x_search_date_filter.py 2026-11-11
+  XAI_API_KEY=... python scripts/repro_x_search_date_filter.py --save-raw /tmp/x-search-repro.json 2026-11-24
 
 No request is sent unless XAI_API_KEY is set and --print-request is omitted.
-The counts in docs/x-search-date-filter-bug.md come from the saved scan log
-(scripts/repro_x_search_cutoff.py), not from running this script.
+--save-raw PATH writes the request body and the response JSON after a successful
+call. The API key is only a header, and if it appears in the saved text it is
+replaced. The older scan counts in docs/x-search-date-filter-bug.md come from
+data/calls.db. A live run of this script on 2026-12-06 is in that same note.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 API_URL = "https://api.x.ai/v1/responses"
 DEFAULT_MODEL = "grok-4.7"
@@ -145,6 +149,16 @@ def send(body: dict, key: str, timeout: float) -> dict:
         raise RuntimeError(f"HTTP {exc.code}: {_redact(detail, key)}") from None
 
 
+def save_raw(path: str, body: dict, payload: dict, key: str = "") -> None:
+    """Write the request body and response. The API key is not part of either."""
+    text = json.dumps({"request": body, "response": payload}, indent=2) + "\n"
+    if key:
+        text = text.replace(key, "[redacted]")
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+
+
 def report(body: dict, payload: dict) -> int:
     tool = body["tools"][0]
     start = datetime.fromisoformat(tool["from_date"]).replace(tzinfo=timezone.utc)
@@ -175,6 +189,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print the JSON body and exit. Does not read the API key or call the network.",
     )
+    parser.add_argument(
+        "--save-raw",
+        metavar="PATH",
+        help="After a successful call, write the request body and response JSON to PATH.",
+    )
     args = parser.parse_args(argv)
     model = os.environ.get("XAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     max_turns = int(os.environ.get("XAI_MAX_TURNS", "3") or "3")
@@ -192,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"request failed: {_redact(str(exc), key)}", file=sys.stderr)
         return 1
+    if args.save_raw:
+        save_raw(args.save_raw, body, payload, key)
     return report(body, payload)
 
 

@@ -13,6 +13,10 @@ A shorter note, with a standalone repro and a bug report you can paste, is in
 - In 14 dated scans, 531 of 922 posts (57.6%) were written on or
   after 00:00 UTC on `to_date`, so outside the documented window. The 922 dedupes ids inside each
   scan and then adds the scans, so a post in two scans is counted twice (796 different ids). This happened in all 14 scans.
+- A live one-day check on 2026-12-06 (grok-4.7, max_turns 3, x_search only) returned 69 posts across
+  three windows. All 69 were on or after `to_date` 00:00 UTC. None was inside the documented day.
+  Two windows ended in the last minutes of `to_date` US Eastern. One ended in the last minute of
+  `to_date` US Pacific. Details are in [x-search-date-filter-bug.md](x-search-date-filter-bug.md).
 - In 13 of the 14 scans, the newest returned post was written between 23:00 and 23:59 US Eastern
   on `to_date`. That pattern fits a filter that treats `to_date` as inclusive and counts days in US
   Eastern time, not one that excludes `to_date` in UTC.
@@ -146,4 +150,4 @@ dates every returned post. It runs only when `XAI_API_KEY` is set and the accoun
 XAI_API_KEY=... python scripts/repro_x_search_cutoff.py --live 2026-11-11
 ```
 
-The live check has not been run for this write-up, because the account was out of API credits.
+A live one-day check was run on 2026-12-06 with `scripts/repro_x_search_date_filter.py` (grok-4.7, max_turns 3, x_search only, the script's Bitcoin prompt), about 2:44 PM US Central. Three windows, 69 posts, all on or after `to_date` 00:00 UTC, none inside the documented UTC day. The write-up, including cost and the per-window times, is in [x-search-date-filter-bug.md](x-search-date-filter-bug.md). `--save-raw PATH` on that script writes the request and response JSON. The key is read from `XAI_API_KEY` and is not stored in the script.

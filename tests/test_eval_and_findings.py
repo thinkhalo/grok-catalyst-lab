@@ -72,7 +72,7 @@ def test_published_dataset_matches_the_scorecard_baseline():
     assert sum(len(a["expected_unsupported_numbers"]) for a in doc["answers"]) == 8
 
 
-def test_date_filter_repro_matches_the_client_and_needs_no_key():
+def test_date_filter_repro_matches_the_client_and_needs_no_key(tmp_path):
     import importlib.util
     from grok_catalyst_lab.lookahead import post_time
     from grok_catalyst_lab.xai_client import _search_tools
@@ -110,6 +110,15 @@ def test_date_filter_repro_matches_the_client_and_needs_no_key():
     assert missing.returncode == 2
     assert "No request was sent" in missing.stderr
     assert "xai-" not in (missing.stdout + missing.stderr).lower()
+
+    dest = tmp_path / "nested" / "raw.json"
+    secret = "test-secret-value"
+    module.save_raw(dest, body, {"citations": ["https://x.com/a/status/1"], "note": secret}, secret)
+    saved = json.loads(dest.read_text(encoding="utf-8"))
+    assert saved["request"]["tools"] == body["tools"]
+    assert saved["response"]["citations"] == ["https://x.com/a/status/1"]
+    assert secret not in dest.read_text(encoding="utf-8")
+    assert "[redacted]" in dest.read_text(encoding="utf-8")
 
 
 def test_x_search_repro_rederives_the_late_posts_offline():
