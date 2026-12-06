@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,38 @@ HOLD_BARS: dict[str, int] = {
     "swing": 3,
     "position": 5,
 }
+
+
+# NYSE full-day closures, for the estimated score date of a pending call.
+NYSE_HOLIDAYS: frozenset[str] = frozenset(
+    {
+        "2026-11-26",
+        "2026-12-25",
+        "2027-01-01",
+        "2027-01-18",
+        "2027-02-15",
+        "2027-03-26",
+    }
+)
+
+
+def is_crypto(symbol: str) -> bool:
+    return symbol.upper().endswith("-USD")
+
+
+def expected_score_date(symbol: str, as_of: str, bars: list[Bar], hold: int) -> str:
+    """Estimated date of the exit close for a call that is not scorable yet.
+
+    A call needs the entry close plus ``hold`` more closes after its as-of
+    date. Crypto trades every day. Equities skip weekends and NYSE holidays.
+    """
+    crypto = is_crypto(symbol)
+    day = date.fromisoformat(bars[-1].date if bars else as_of)
+    for _ in range(max(0, hold + 1 - len(bars))):
+        day += timedelta(days=1)
+        while not crypto and (day.weekday() >= 5 or day.isoformat() in NYSE_HOLIDAYS):
+            day += timedelta(days=1)
+    return day.isoformat()
 
 
 @dataclass
@@ -54,13 +87,25 @@ class PriceBook:
         except ImportError as exc:  # pragma: no cover - optional extra
             raise RuntimeError("Public price downloads need yfinance. pip install yfinance") from exc
         names = list(dict.fromkeys([*symbols, benchmark]))
-        frame = yf.download(names, start=start, end=end, auto_adjust=True, progress=False)
+        # threads=False: yfinance's parallel download can fail on its sqlite cache lock and
+        # silently return no rows for a symbol, which would make a scorable call look pending.
+        frame = yf.download(names, start=start, end=end, auto_adjust=True, progress=False, threads=False)
         if frame.empty:
             raise RuntimeError("price download returned no rows")
         closes = frame["Close"]
         series: dict[str, list[Bar]] = {}
         for symbol in names:
-            series[symbol.upper()] = bars_from_closes(closes, symbol)
+            try:
+                series[symbol.upper()] = bars_from_closes(closes, symbol)
+            except RuntimeError:
+                series[symbol.upper()] = []
+        for symbol in [name for name in names if not series[name.upper()]]:
+            single = yf.download(symbol, start=start, end=end, auto_adjust=True, progress=False, threads=False)
+            if not single.empty:
+                series[symbol.upper()] = bars_from_closes(single["Close"], symbol)
+        missing = [name for name in names if not series[name.upper()]]
+        if missing:
+            raise RuntimeError(f"price download returned no rows for {', '.join(missing)}")
         return cls(benchmark=benchmark.upper(), series=series, disclaimer="Downloaded public closes.")
 
 
@@ -72,7 +117,11 @@ def evaluate(signal: StoredSignal, book: PriceBook) -> Outcome:
         return Outcome(signal_id=signal.id, status="bad_horizon")
     asset = book.bars_after(signal.ticker, signal.as_of)
     if len(asset) <= hold:
-        return Outcome(signal_id=signal.id, status="insufficient_history")
+        return Outcome(
+            signal_id=signal.id,
+            status="insufficient_history",
+            score_after=expected_score_date(signal.ticker, signal.as_of, asset, hold),
+        )
     entry = asset[0]
     exit_bar = asset[hold]
     bench_bars = book.series.get(book.benchmark, [])
@@ -99,6 +148,7 @@ def evaluate(signal: StoredSignal, book: PriceBook) -> Outcome:
         benchmark_return=benchmark_return,
         excess_return=asset_return - benchmark_return,
         hit=hit,
+        score_after=exit_bar.date,
     )
 
 

@@ -6,10 +6,13 @@ style gap, Brier score, rerun consistency, grounding, and advisor agreement.
 
 from __future__ import annotations
 
+import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from grok_catalyst_lab.grounding import Finding
+from grok_catalyst_lab.lookahead import cutoff_for, post_ids, post_time
+from grok_catalyst_lab.paper import HOLD_BARS
 from grok_catalyst_lab.store import StoredSignal
 
 # Eval bins, not trading thresholds. The top edge is inclusive of 1.0.
@@ -40,6 +43,16 @@ class TickerRow:
 
 
 @dataclass
+class PendingRow:
+    ticker: str
+    as_of: str
+    direction: str
+    horizon: str
+    hold: int
+    score_after: str | None
+
+
+@dataclass
 class Scorecard:
     n_signals: int
     n_scored: int
@@ -62,6 +75,18 @@ class Scorecard:
     advisor_compared: int = 0
     per_ticker: list[TickerRow] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    n_pending: int = 0
+    n_excluded: int = 0
+    pending: list[PendingRow] = field(default_factory=list)
+    hit_rate_interval: tuple[float, float] | None = None
+    links_returned: int = 0
+    links_total: int = 0
+    cited_posts: int = 0
+    cited_posts_late: int = 0
+    returned_posts: int = 0
+    returned_posts_late: int = 0
+    excluded_for_lookahead: int = 0
+    sources_unavailable: int = 0
 
 
 def build_scorecard(
@@ -77,6 +102,9 @@ def build_scorecard(
     avg_return = _mean([float(row["asset_return"]) for row in scored])
     avg_benchmark = _mean([float(row["benchmark_return"]) for row in scored])
     avg_excess = _mean([float(row["excess_return"]) for row in scored])
+    pending = _pending_rows(signals, by_id)
+    excluded = [row for row in by_id.values() if row["status"] == "excluded_lookahead"]
+    posts = _post_audit(signals)
     brier = _brier(signals, by_id)
     bins = _calibration(signals, by_id)
     ece = _ece(bins)
@@ -89,6 +117,7 @@ def build_scorecard(
         n_abstain=len(abstain),
         n_unscored=len(signals) - len(scored) - len(abstain),
         hit_rate=hit_rate,
+        hit_rate_interval=_wilson([1 if row["hit"] else 0 for row in scored]),
         avg_return=avg_return,
         avg_benchmark=avg_benchmark,
         avg_excess=avg_excess,
@@ -105,6 +134,17 @@ def build_scorecard(
         advisor_compared=compared,
         per_ticker=_per_ticker(signals, by_id),
         findings=findings,
+        n_pending=len(pending),
+        n_excluded=len(excluded),
+        pending=pending,
+        links_returned=posts["cited_returned"],
+        sources_unavailable=sum(1 for item in findings if item.status == "source_unavailable"),
+        links_total=posts["cited"],
+        cited_posts=posts["cited"],
+        cited_posts_late=posts["cited_late"],
+        returned_posts=posts["returned"],
+        returned_posts_late=posts["returned_late"],
+        excluded_for_lookahead=len(excluded),
     )
 
 
@@ -162,9 +202,12 @@ def _consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
     return sum(rates) / len(rates), len(repeated)
 
 
+_QUOTE_STATUSES = {"supported", "missing_source", "excerpt_not_in_source", "locator_mismatch"}
+
+
 def _grounding_rates(findings: list[Finding]) -> tuple[float | None, int, int, int]:
-    citation_statuses = {"supported", "missing_source", "excerpt_not_in_source", "not_in_tool_results", "unverified_no_corpus"}
-    checked = [item for item in findings if item.status in citation_statuses]
+    """Quote support needs source text. Link checks (no text) are counted apart."""
+    checked = [item for item in findings if item.status in _QUOTE_STATUSES]
     supported = [item for item in checked if item.status == "supported"]
     numbers = sum(1 for item in findings if item.status == "unsupported_number")
     if not checked:
@@ -210,3 +253,64 @@ def _mean(values: list[float]) -> float | None:
     if not values:
         return None
     return sum(values) / len(values)
+
+
+def _pending_rows(signals: list[StoredSignal], by_id: dict[int, dict]) -> list[PendingRow]:
+    rows: list[PendingRow] = []
+    for signal in signals:
+        outcome = by_id.get(signal.id)
+        if outcome is not None and outcome["status"] != "insufficient_history":
+            continue
+        if outcome is None and signal.direction == "flat":
+            continue
+        rows.append(
+            PendingRow(
+                ticker=signal.ticker,
+                as_of=signal.as_of,
+                direction=signal.direction,
+                horizon=signal.horizon,
+                hold=HOLD_BARS.get(signal.horizon, 3),
+                score_after=(outcome or {}).get("score_after"),
+            )
+        )
+    rows.sort(key=lambda row: (row.score_after or "9999", row.as_of, row.ticker))
+    return rows
+
+
+def _wilson(flags: list[int], z: float = 1.96) -> tuple[float, float] | None:
+    """95% Wilson interval for the hit rate. Wide with few calls, which is the point."""
+    n = len(flags)
+    if n == 0:
+        return None
+    p = sum(flags) / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def _post_audit(signals: list[StoredSignal]) -> dict[str, int]:
+    """Date and return audit over X posts, counted once per scan.
+
+    The five calls of one scan share the same returned posts, so a post is keyed by
+    the scan (its input hash) and the post id.
+    """
+    returned_seen: dict[tuple[str, int], bool] = {}
+    cited_seen: dict[tuple[str, int], tuple[bool, bool]] = {}
+    for signal in signals:
+        if signal.mode == "fixture" or not signal.as_of:
+            continue
+        cutoff = cutoff_for(signal.mode, signal.as_of)
+        returned = post_ids(list(signal.tool_citation_urls))
+        cited = post_ids([item.locator for item in signal.citations])
+        for identifier in returned:
+            returned_seen[(signal.input_hash, identifier)] = post_time(identifier) >= cutoff
+        for identifier in cited:
+            cited_seen[(signal.input_hash, identifier)] = (post_time(identifier) >= cutoff, identifier in returned)
+    return {
+        "returned": len(returned_seen),
+        "returned_late": sum(1 for late in returned_seen.values() if late),
+        "cited": len(cited_seen),
+        "cited_late": sum(1 for late, _ in cited_seen.values() if late),
+        "cited_returned": sum(1 for _, was_returned in cited_seen.values() if was_returned),
+    }

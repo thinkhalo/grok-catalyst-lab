@@ -72,10 +72,20 @@ def scan_live(
     *,
     as_of: str | None = None,
     lookback_days: int = 7,
+    strict_asof: bool = False,
 ) -> ScanResult:
+    """One live scan.
+
+    ``strict_asof`` is the backfill mode: the as-of date is in the past, so the
+    search window ends before it, web search is off (it has no date filter), and
+    the prompt states the date rule.
+    """
     as_of_text = as_of or datetime.now(timezone.utc).date().isoformat()
-    start, end = _search_window(as_of_text, lookback_days)
-    prompt = build_radar_prompt(watchlist, as_of_text)
+    if strict_asof:
+        start, end = _strict_window(as_of_text, lookback_days)
+    else:
+        start, end = _search_window(as_of_text, lookback_days)
+    prompt = build_radar_prompt(watchlist, as_of_text, strict_asof=strict_asof)
     raw = client.complete_json(
         prompt,
         schema_for(IdeaBatch),
@@ -83,6 +93,7 @@ def scan_live(
         search=True,
         from_date=start,
         to_date=end,
+        web_search=not strict_asof,
     )
     ideas = _keep_watchlist(parse_ideas(parse_json_object(raw.text)), watchlist)
     urls = list(raw.citation_urls)
@@ -90,13 +101,28 @@ def scan_live(
         as_of=as_of_text,
         watchlist=list(watchlist),
         ideas=ideas,
-        mode="live",
+        mode="backfill" if strict_asof else "live",
         model=client.model,
         input_hash=input_fingerprint(watchlist, as_of_text, "live", search_from=start, search_to=end),
         fixture_id="live",
         tool_citation_urls=urls,
         raw_json=raw.text,
+        usage=dict(raw.usage),
+        search_from=start,
+        search_to=end,
     )
+
+
+def weekdays(start: str, end: str) -> list[str]:
+    """Monday to Friday dates from ``start`` through ``end``, inclusive."""
+    day = date.fromisoformat(start)
+    last = date.fromisoformat(end)
+    out: list[str] = []
+    while day <= last:
+        if day.weekday() < 5:
+            out.append(day.isoformat())
+        day += timedelta(days=1)
+    return out
 
 
 def load_scripted_advice(path: Path | None = None) -> dict[str, Any]:
@@ -120,3 +146,16 @@ def _search_window(as_of: str, lookback_days: int) -> tuple[str, str]:
     end = date.fromisoformat(as_of)
     start = end - timedelta(days=max(1, lookback_days))
     return start.isoformat(), (end + timedelta(days=1)).isoformat()
+
+
+def _strict_window(as_of: str, lookback_days: int) -> tuple[str, str]:
+    """Search window for a backfill date.
+
+    A probe showed that ``to_date`` is inclusive and that the tool's days end at
+    23:59:59 US Eastern, so ending the window the day before the as-of date
+    stops at as-of midnight Eastern. The post-id audit in ``lookahead`` is the
+    check that matters, not this window.
+    """
+    as_of_day = date.fromisoformat(as_of)
+    start = as_of_day - timedelta(days=max(1, lookback_days))
+    return start.isoformat(), (as_of_day - timedelta(days=1)).isoformat()

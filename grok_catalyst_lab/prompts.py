@@ -22,15 +22,22 @@ ADVISOR_SYSTEM = (
 )
 
 
-def build_radar_prompt(watchlist: list[str], as_of: str) -> str:
+def build_radar_prompt(watchlist: list[str], as_of: str, *, strict_asof: bool = False) -> str:
     names = ", ".join(watchlist)
+    asof_rule = ""
+    if strict_asof:
+        asof_rule = f"""
+Date rule: today is {as_of}. Use only posts and information published before {as_of}.
+Ignore anything later, even if you know about it. Use keyword and semantic search only, and do not
+fetch threads or replies, because replies can be dated after {as_of}. Do not search the open web.
+"""
     return f"""{RADAR_SYSTEM}
 
 --- CATALYST RADAR ---
 
 As of: {as_of}
 Watchlist: {names}
-
+{asof_rule}
 Search recent X posts and web or news pages for each name. Extract a catalyst
 only when a source supports it. Categories to look for:
 

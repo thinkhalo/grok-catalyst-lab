@@ -1,0 +1,69 @@
+name: backfill
+
+# One live Grok scan per weekday for past dates, each limited to information before its as-of date.
+# Safe to rerun: dates already in data/calls.db are skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: First as-of date (YYYY-MM-DD)
+        default: "2026-11-09"
+      end:
+        description: Last as-of date (YYYY-MM-DD)
+        default: "2026-12-01"
+
+concurrency:
+  group: radar-db
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    env:
+      XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+      BACKFILL_START: ${{ inputs.start }}
+      BACKFILL_END: ${{ inputs.end }}
+    steps:
+      - name: Skip when no API key is configured
+        if: env.XAI_API_KEY == ''
+        run: echo "No XAI_API_KEY secret is set. Skipping the backfill."
+
+      - uses: actions/checkout@v4
+        if: env.XAI_API_KEY != ''
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        if: env.XAI_API_KEY != ''
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: env.XAI_API_KEY != ''
+        run: pip install -r requirements.txt yfinance
+
+      - name: Backfill scans
+        if: env.XAI_API_KEY != ''
+        run: python -m grok_catalyst_lab radar backfill --from "$BACKFILL_START" --to "$BACKFILL_END" --db data/calls.db
+
+      - name: Score and rebuild the scorecard
+        if: ${{ always() && env.XAI_API_KEY != '' }}
+        run: bash scripts/score_live.sh
+
+      - name: Publish backfill and scorecard
+        if: ${{ always() && env.XAI_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          git config user.name "thinkhalo"
+          git config user.email "179855801+thinkhalo@users.noreply.github.com"
+          git add docs/index.html data/calls.db
+          if git diff --cached --quiet; then
+            echo "Nothing new to publish."
+            exit 0
+          fi
+          git commit -m "Backfill live Grok scans and refresh the scorecard"
+          git pull --rebase origin main
+          git push origin HEAD:main

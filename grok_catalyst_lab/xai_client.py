@@ -26,6 +26,7 @@ class ModelText:
     text: str
     citation_urls: list[str] = field(default_factory=list)
     used_schema: bool = False
+    usage: dict[str, Any] = field(default_factory=dict)
 
 
 class XaiClient:
@@ -56,6 +57,7 @@ class XaiClient:
         search: bool = False,
         from_date: str | None = None,
         to_date: str | None = None,
+        web_search: bool = True,
     ) -> ModelText:
         full_prompt = append_schema(prompt, schema)
         try:
@@ -66,6 +68,7 @@ class XaiClient:
                 search=search,
                 from_date=from_date,
                 to_date=to_date,
+                web_search=web_search,
                 use_schema=True,
             )
         except Exception as exc:
@@ -78,6 +81,7 @@ class XaiClient:
                 search=search,
                 from_date=from_date,
                 to_date=to_date,
+                web_search=web_search,
                 use_schema=False,
             )
 
@@ -90,6 +94,7 @@ class XaiClient:
         search: bool,
         from_date: str | None,
         to_date: str | None,
+        web_search: bool,
         use_schema: bool,
     ) -> ModelText:
         request: dict[str, Any] = {
@@ -100,7 +105,7 @@ class XaiClient:
             ],
         }
         if search:
-            request["tools"] = _search_tools(from_date, to_date)
+            request["tools"] = _search_tools(from_date, to_date, web_search)
             request["extra_body"] = {"max_turns": self.max_turns}
         if use_schema:
             request["text"] = {
@@ -115,7 +120,7 @@ class XaiClient:
         text, citations = read_response(response)
         if not text.strip():
             raise RuntimeError("xAI response was empty")
-        return ModelText(text=text, citation_urls=citations, used_schema=use_schema)
+        return ModelText(text=text, citation_urls=citations, used_schema=use_schema, usage=read_usage(response))
 
 
 def build_sdk_client(api_key: str, timeout: float) -> Any:
@@ -131,6 +136,7 @@ def client_from_env() -> XaiClient:
         api_key=os.environ.get("XAI_API_KEY", ""),
         model=os.environ.get("XAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL,
         max_turns=int(os.environ.get("XAI_MAX_TURNS", "3") or "3"),
+        timeout=float(os.environ.get("XAI_TIMEOUT", "240") or "240"),
     )
 
 
@@ -170,13 +176,46 @@ def read_response(response: Any) -> tuple[str, list[str]]:
     return str(text or ""), citations
 
 
-def _search_tools(from_date: str | None, to_date: str | None) -> list[dict[str, Any]]:
+def _search_tools(from_date: str | None, to_date: str | None, web_search: bool = True) -> list[dict[str, Any]]:
+    """web_search has no date parameters, so a dated scan turns it off."""
     x_tool: dict[str, Any] = {"type": "x_search"}
     if from_date:
         x_tool["from_date"] = from_date
     if to_date:
         x_tool["to_date"] = to_date
-    return [x_tool, {"type": "web_search"}]
+    return [x_tool, {"type": "web_search"}] if web_search else [x_tool]
+
+
+def read_usage(response: Any) -> dict[str, Any]:
+    """Token counts, search counts, and the cost xAI reports, when present.
+
+    ``cost_in_usd_ticks`` is in ten-billionths of a dollar.
+    """
+    usage = getattr(response, "usage", None)
+    if usage is None and isinstance(response, dict):
+        usage = response.get("usage")
+    if usage is None:
+        return {}
+    if isinstance(usage, dict):
+        raw = usage
+    elif hasattr(usage, "model_dump"):
+        try:
+            raw = usage.model_dump()
+        except Exception:  # pragma: no cover - defensive
+            raw = {}
+    else:
+        raw = dict(getattr(usage, "__dict__", {}))
+    details = raw.get("server_side_tool_usage_details") or {}
+    if not isinstance(details, dict):
+        details = {}
+    out: dict[str, Any] = {}
+    for key in ("input_tokens", "output_tokens", "cost_in_usd_ticks"):
+        if isinstance(raw.get(key), (int, float)):
+            out[key] = raw[key]
+    for key in ("x_search_calls", "web_search_calls", "x_posts_fetched"):
+        if isinstance(details.get(key), (int, float)):
+            out[key] = details[key]
+    return out
 
 
 def _system_line(search: bool) -> str:

@@ -91,6 +91,42 @@ class LabStore:
         self._conn.commit()
         return ids
 
+    def add_scan_log(self, scan: ScanResult, n_signals: int) -> None:
+        usage = scan.usage or {}
+        self._conn.execute(
+            """
+            INSERT INTO scans (
+                created_at, as_of, mode, model, n_signals, search_from, search_to,
+                cost_ticks, input_tokens, output_tokens, x_search_calls, x_posts_fetched
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                _now(),
+                scan.as_of,
+                scan.mode,
+                scan.model,
+                n_signals,
+                scan.search_from,
+                scan.search_to,
+                int(usage.get("cost_in_usd_ticks") or 0),
+                int(usage.get("input_tokens") or 0),
+                int(usage.get("output_tokens") or 0),
+                int(usage.get("x_search_calls") or 0),
+                int(usage.get("x_posts_fetched") or 0),
+            ),
+        )
+        self._conn.commit()
+
+    def scans(self) -> list[dict[str, Any]]:
+        rows = self._conn.execute("SELECT * FROM scans ORDER BY id").fetchall()
+        return [dict(row) for row in rows]
+
+    def has_scan(self, mode: str, as_of: str) -> bool:
+        row = self._conn.execute(
+            "SELECT 1 FROM signals WHERE mode = ? AND as_of = ? LIMIT 1", (mode, as_of)
+        ).fetchone()
+        return row is not None
+
     def add_comparison(self, signal_id: int, payload: dict[str, Any]) -> None:
         self._conn.execute(
             "INSERT INTO comparisons (signal_id, created_at, payload_json) VALUES (?, ?, ?)",
@@ -105,8 +141,8 @@ class LabStore:
                 """
                 INSERT INTO outcomes (
                     signal_id, status, entry_date, exit_date, entry_price, exit_price,
-                    asset_return, benchmark_return, excess_return, hit, scored_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    asset_return, benchmark_return, excess_return, hit, scored_at, score_after
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     outcome.signal_id,
@@ -120,6 +156,7 @@ class LabStore:
                     outcome.excess_return,
                     outcome.hit,
                     _now(),
+                    outcome.score_after,
                 ),
             )
         self._conn.commit()
@@ -190,7 +227,8 @@ class LabStore:
                 benchmark_return REAL,
                 excess_return REAL,
                 hit INTEGER,
-                scored_at TEXT NOT NULL
+                scored_at TEXT NOT NULL,
+                score_after TEXT
             );
             CREATE TABLE IF NOT EXISTS grounding (
                 id INTEGER PRIMARY KEY,
@@ -205,8 +243,26 @@ class LabStore:
                 created_at TEXT NOT NULL,
                 payload_json TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS scans (
+                id INTEGER PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                as_of TEXT NOT NULL,
+                mode TEXT NOT NULL,
+                model TEXT NOT NULL,
+                n_signals INTEGER NOT NULL,
+                search_from TEXT NOT NULL,
+                search_to TEXT NOT NULL,
+                cost_ticks INTEGER NOT NULL,
+                input_tokens INTEGER NOT NULL,
+                output_tokens INTEGER NOT NULL,
+                x_search_calls INTEGER NOT NULL,
+                x_posts_fetched INTEGER NOT NULL
+            );
             """
         )
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(outcomes)")}
+        if "score_after" not in columns:
+            self._conn.execute("ALTER TABLE outcomes ADD COLUMN score_after TEXT")
         self._conn.commit()
 
 

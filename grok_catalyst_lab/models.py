@@ -114,6 +114,9 @@ class ScanResult:
     fixture_id: str
     tool_citation_urls: list[str] = field(default_factory=list)
     raw_json: str = ""
+    usage: dict = field(default_factory=dict)
+    search_from: str = ""
+    search_to: str = ""
 
 
 @dataclass
@@ -134,3 +137,4 @@ class Outcome:
     benchmark_return: float | None = None
     excess_return: float | None = None
     hit: int | None = None
+    score_after: str | None = None

@@ -140,7 +140,7 @@ def _check_citation(
             status="supported",
             detail="excerpt appears in the cited source",
         )
-    if citation.locator not in set(signal.tool_citation_urls):
+    if not _returned_by_tool(citation.locator, signal.tool_citation_urls):
         return Finding(
             signal_id=signal.id,
             source_id=citation.source_id,
@@ -153,6 +153,16 @@ def _check_citation(
         status="unverified_no_corpus",
         detail="locator was returned by the tool; source text was not available to quote-check",
     )
+
+
+def _returned_by_tool(locator: str, urls: list[str]) -> bool:
+    """A locator is a URL, or a bare X post id, which matches the status URL the tool returned."""
+    if locator in set(urls):
+        return True
+    from grok_catalyst_lab.lookahead import post_id, post_ids
+
+    identifier = post_id(locator)
+    return identifier is not None and identifier in post_ids(list(urls))
 
 
 def _norm(text: str) -> str:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 from grok_catalyst_lab.advisor import (
@@ -15,16 +16,21 @@ from grok_catalyst_lab.advisor import (
 )
 from grok_catalyst_lab.baseline import BaselineAdvisor
 from grok_catalyst_lab.grounding import Finding, check_all, load_corpus
+from grok_catalyst_lab.lookahead import audit_signal
+from grok_catalyst_lab.models import Outcome
 from grok_catalyst_lab.parsing import public_error
 from grok_catalyst_lab.paper import PriceBook, evaluate_all
+from grok_catalyst_lab.posts import FetchError, PostFetcher, check_live_signal
 from grok_catalyst_lab.radar import (
     PACKAGE_FIXTURES,
     load_scripted_advice,
     load_watchlist,
     scan_fixture,
     scan_live,
+    weekdays,
 )
 from grok_catalyst_lab.report import render_html, render_markdown
+from grok_catalyst_lab.site import LiveMeta, render_site
 from grok_catalyst_lab.scoring import build_scorecard
 from grok_catalyst_lab.store import LabStore
 from grok_catalyst_lab.xai_client import XaiClient, client_from_env
@@ -56,6 +62,18 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("--db", type=Path, default=DEFAULT_DB)
     scan.set_defaults(func=_scan)
 
+    backfill = radar_sub.add_parser(
+        "backfill",
+        help="Run one live scan per weekday for past dates, limited to information before each date.",
+    )
+    backfill.add_argument("--from", dest="start", required=True, help="First as-of date, YYYY-MM-DD.")
+    backfill.add_argument("--to", dest="end", required=True, help="Last as-of date, YYYY-MM-DD.")
+    backfill.add_argument("--watchlist", type=Path, default=DEFAULT_WATCHLIST)
+    backfill.add_argument("--lookback-days", type=int, default=7)
+    backfill.add_argument("--max-scans", type=int, default=0, help="Stop after this many new scans. 0 means no cap.")
+    backfill.add_argument("--db", type=Path, default=DEFAULT_DB)
+    backfill.set_defaults(func=_backfill)
+
     lab = sub.add_parser("lab", help="Score logged calls and write a report.")
     lab_sub = lab.add_subparsers(dest="action", required=True)
     score = lab_sub.add_parser("score", help="Paper-trade calls and run grounding checks.")
@@ -71,12 +89,23 @@ def main(argv: list[str] | None = None) -> int:
     score.add_argument("--start", help="Start date for a yfinance download.")
     score.add_argument("--end", help="End date for a yfinance download.")
     score.add_argument("--benchmark", default="SPY", help="Benchmark symbol for a yfinance download.")
+    score.add_argument(
+        "--verify-posts",
+        action="store_true",
+        help="Fetch the text of cited X posts (public oEmbed) and quote-check live calls. Post text is not stored.",
+    )
     score.set_defaults(func=_score)
 
     report = lab_sub.add_parser("report", help="Write the latest scorecard.")
     report.add_argument("--db", type=Path, default=DEFAULT_DB)
     report.add_argument("--out", type=Path, default=Path("examples/sample_report.md"))
     report.add_argument("--html", action="store_true", help="Write a static HTML page instead of Markdown.")
+    report.add_argument(
+        "--fixture-db",
+        type=Path,
+        default=None,
+        help="With --html: build the site page, live calls from --db and the fixture section from this scored db.",
+    )
     report.set_defaults(func=_report)
 
     args = parser.parse_args(argv)
@@ -99,6 +128,7 @@ def _scan(args: argparse.Namespace) -> int:
     store = LabStore(args.db)
     try:
         ids = store.add_scan(scan)
+        store.add_scan_log(scan, len(ids))
         print(f"logged {len(ids)} call(s) to {args.db} [{scan.mode}, {scan.model}, as of {scan.as_of}]")
         for signal_id, idea in zip(ids, scan.ideas, strict=True):
             categories = ", ".join(item.category for item in idea.catalysts) or "none"
@@ -112,6 +142,58 @@ def _scan(args: argparse.Namespace) -> int:
     finally:
         store.close()
     return 0
+
+
+def _backfill(args: argparse.Namespace) -> int:
+    dates = weekdays(args.start, args.end)
+    if not dates:
+        raise RuntimeError("no weekdays in that range")
+    watchlist = load_watchlist(args.watchlist)
+    client = client_from_env()
+    store = LabStore(args.db)
+    done = skipped = failed = 0
+    spent = 0
+    try:
+        for as_of in dates:
+            if store.has_scan("backfill", as_of):
+                skipped += 1
+                print(f"backfill {as_of}: already logged, skipped")
+                continue
+            if args.max_scans and done >= args.max_scans:
+                print(f"backfill: stopped at --max-scans {args.max_scans}")
+                break
+            scan = None
+            for attempt in (1, 2):
+                try:
+                    scan = scan_live(
+                        client,
+                        watchlist,
+                        as_of=as_of,
+                        lookback_days=args.lookback_days,
+                        strict_asof=True,
+                    )
+                    break
+                except Exception as exc:
+                    print(f"backfill {as_of}: attempt {attempt} failed: {public_error(exc)}")
+                    if attempt == 1:
+                        time.sleep(20)
+            if scan is None:
+                failed += 1
+                continue
+            ids = store.add_scan(scan)
+            store.add_scan_log(scan, len(ids))
+            done += 1
+            cost = int(scan.usage.get("cost_in_usd_ticks") or 0)
+            spent += cost
+            summary = " ".join(f"{idea.ticker}:{idea.direction}" for idea in scan.ideas)
+            print(
+                f"backfill {as_of}: logged {len(ids)} call(s) [{summary}] "
+                f"window {scan.search_from}..{scan.search_to} cost ${cost / 1e10:.3f}"
+            )
+    finally:
+        store.close()
+    print(f"backfill done: {done} scanned, {skipped} skipped, {failed} failed, spend ${spent / 1e10:.2f}")
+    return 1 if failed else 0
 
 
 def _advise(args: argparse.Namespace, store: LabStore, scan, ids: list[int]) -> None:
@@ -165,8 +247,8 @@ def _score(args: argparse.Namespace) -> int:
         else:
             book = PriceBook.from_json(args.prices)
         corpus = resolve_corpus(args.source, args.corpus)
-        outcomes = evaluate_all(signals, book)
-        findings = check_all(signals, corpus)
+        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book))
+        findings = _grounding_findings(store, signals, corpus, args.verify_posts)
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
         card = build_scorecard(signals, store.outcomes(), findings, store.comparisons())
@@ -174,36 +256,132 @@ def _score(args: argparse.Namespace) -> int:
         store.close()
     print(
         "scored "
-        f"{card.n_scored} directional call(s); hit rate {_fmt_pct(card.hit_rate)}; "
+        f"{card.n_scored} directional call(s); pending {card.n_pending}; "
+        f"excluded for lookahead {card.n_excluded}; hit rate {_fmt_pct(card.hit_rate)}; "
         f"excess {_fmt_pct(card.avg_excess)}; grounding {_fmt_pct(card.citation_support_rate)}"
     )
     return 0
 
 
+def _findings_for(store: LabStore) -> list[Finding]:
+    return [
+        Finding(
+            signal_id=int(row["signal_id"]),
+            source_id=row["source_id"],
+            status=row["status"],
+            detail=row["detail"],
+        )
+        for row in store.findings()
+    ]
+
+
+def _card_for(store: LabStore, modes: set[str] | None):
+    signals = [item for item in store.signals() if modes is None or item.mode in modes]
+    keep = {item.id for item in signals}
+    findings = [item for item in _findings_for(store) if item.signal_id in keep]
+    comparisons = [item for item in store.comparisons() if item.get("signal_id") in keep]
+    outcomes = [row for row in store.outcomes() if int(row["signal_id"]) in keep]
+    return build_scorecard(signals, outcomes, findings, comparisons)
+
+
 def _report(args: argparse.Namespace) -> int:
     store = LabStore(args.db)
     try:
-        signals = store.signals()
-        outcomes = store.outcomes()
-        if not outcomes:
+        if not store.outcomes():
             raise RuntimeError("no scores stored yet. Run: python -m grok_catalyst_lab lab score")
-        findings = [
-            Finding(
-                signal_id=int(row["signal_id"]),
-                source_id=row["source_id"],
-                status=row["status"],
-                detail=row["detail"],
-            )
-            for row in store.findings()
-        ]
-        card = build_scorecard(signals, outcomes, findings, store.comparisons())
+        if args.fixture_db is not None:
+            if not args.html:
+                raise RuntimeError("--fixture-db is only for the HTML site page (add --html)")
+            live = _card_for(store, {"live", "backfill"})
+            meta = _live_meta(store)
+            fixture_store = LabStore(args.fixture_db)
+            try:
+                if not fixture_store.outcomes():
+                    raise RuntimeError("the fixture db is not scored yet")
+                fixture = _card_for(fixture_store, None)
+            finally:
+                fixture_store.close()
+            text = render_site(live, fixture, meta)
+        else:
+            card = _card_for(store, None)
+            text = render_html(card) if args.html else render_markdown(card)
     finally:
         store.close()
-    text = render_html(card) if args.html else render_markdown(card)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out}")
     return 0
+
+
+def _live_meta(store: LabStore) -> LiveMeta:
+    scans = [row for row in store.scans() if row["mode"] in ("live", "backfill")]
+    backfill = [row for row in scans if row["mode"] == "backfill"]
+    daily = [row for row in scans if row["mode"] == "live"]
+    models = sorted({row["model"] for row in scans})
+    return LiveMeta(
+        backfill_scans=len(backfill),
+        daily_scans=len(daily),
+        backfill_first=min((row["as_of"] for row in backfill), default=None),
+        backfill_last=max((row["as_of"] for row in backfill), default=None),
+        daily_first=min((row["as_of"] for row in daily), default=None),
+        daily_last=max((row["as_of"] for row in daily), default=None),
+        cost_usd=sum(int(row["cost_ticks"]) for row in scans) / 1e10,
+        posts_fetched=sum(int(row["x_posts_fetched"]) for row in scans),
+        models=models,
+        by_mode={
+            "backfill": _card_for(store, {"backfill"}),
+            "daily": _card_for(store, {"live"}),
+        },
+    )
+
+
+_UNVERIFIED = {"unverified_no_corpus", "unverified_number"}
+
+
+def _grounding_findings(store: LabStore, signals, corpus, verify_posts: bool) -> list[Finding]:
+    """Fixture calls use the bundled corpus. With --verify-posts, live calls use real post text.
+
+    A live call that was already verified keeps its stored result, so each post is
+    fetched once. A call whose stored rows are still unverified is checked again.
+    """
+    if not verify_posts:
+        return check_all(signals, corpus)
+    stored: dict[int, list[Finding]] = {}
+    for row in _findings_for(store):
+        stored.setdefault(row.signal_id, []).append(row)
+    fetcher = PostFetcher()
+    findings: list[Finding] = []
+    skipped = 0
+    for signal in signals:
+        if signal.mode == "fixture":
+            findings.extend(check_all([signal], corpus))
+            continue
+        rows = stored.get(signal.id)
+        if rows and not any(row.status in _UNVERIFIED for row in rows):
+            findings.extend(rows)
+            continue
+        try:
+            findings.extend(check_live_signal(signal, fetcher.text))
+        except FetchError as exc:
+            skipped += 1
+            print(f"verify: signal {signal.id} {signal.ticker} {signal.as_of} not checked this run ({exc})")
+            findings.extend(rows or [])
+    if skipped:
+        print(f"verify: {skipped} call(s) will be retried on the next scoring run")
+    return findings
+
+
+def apply_lookahead_exclusions(signals, outcomes: list[Outcome]) -> list[Outcome]:
+    """A call that cites an X post dated after its as-of cutoff is not scored."""
+    by_id = {signal.id: signal for signal in signals}
+    result: list[Outcome] = []
+    for outcome in outcomes:
+        signal = by_id.get(outcome.signal_id)
+        if signal is not None and outcome.status != "abstain" and audit_signal(signal).cited_late > 0:
+            result.append(Outcome(signal_id=outcome.signal_id, status="excluded_lookahead"))
+        else:
+            result.append(outcome)
+    return result
 
 
 def resolve_corpus(source: str, corpus_path: Path | None) -> dict | None:
