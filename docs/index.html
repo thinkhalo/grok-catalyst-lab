@@ -3,20 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trade-call quality report · Grok Catalyst Lab</title>
+<title>Scorecard · Grok Catalyst Lab</title>
 <style>
   :root { color-scheme: light dark; --border: #c8c8c8; --bg-note: rgba(127,127,127,0.12); }
-  body { font-family: ui-sans-serif, system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; line-height: 1.55; }
+  body { font-family: ui-sans-serif, system-ui, sans-serif; max-width: 54rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; line-height: 1.55; }
   header { border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
   header .crumb { font-size: 0.95rem; margin: 0 0 0.4rem; }
-  header a { color: inherit; }
+  a { color: inherit; }
   h1 { font-size: 1.7rem; margin: 0 0 0.6rem; }
-  h2 { font-size: 1.15rem; margin: 1.7rem 0 0.5rem; }
+  h2 { font-size: 1.3rem; margin: 2.2rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.6rem 0 0.4rem; }
   p { margin: 0.6rem 0; }
   .banner, .note { background: var(--bg-note); padding: 0.75rem 1rem; border-radius: 6px; }
   ul.metrics { list-style: none; padding: 0; margin: 0.4rem 0 1rem; }
   ul.metrics li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
-  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0 1rem; }
+  ul.metrics li strong { text-align: right; font-weight: 600; }
+  ol.plain li { margin: 0.35rem 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0 1rem; font-size: 0.95rem; }
   th, td { border-bottom: 1px solid var(--border); padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; }
   th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
   footer { margin-top: 2rem; font-size: 0.9rem; opacity: 0.85; }
@@ -25,41 +28,39 @@
 <body>
 <header>
   <p class="crumb"><a href="https://github.com/thinkhalo/grok-catalyst-lab">Grok Catalyst Lab</a> on GitHub</p>
-  <h1>Trade-call quality report</h1>
+  <h1>Trade-call quality scorecard</h1>
+  <p class="banner">Two sections. <a href="#live">Live</a> is real Grok calls on a public demo watchlist, backfilled for past weekdays and then scanned daily. <a href="#fixture">Fixture</a> is invented data with seeded failures that proves the grounding checks work.</p>
   <p class="note">Synthetic or public demo data only. This report scores research calls. It does not place orders and it is not a performance claim for a live book.</p>
 </header>
-<section>
-  <h2>Coverage</h2>
-  <ul class="metrics"><li><span>Signals logged</span> <strong>5</strong></li><li><span>Scored directional calls</span> <strong>0</strong></li><li><span>Abstains</span> <strong>1</strong></li><li><span>Not scored (missing prices or a bad window)</span> <strong>4</strong></li></ul>
+<section id="live">
+<h2>Live: real Grok calls</h2>
+<p>75 calls on AAPL, MSFT, NVDA, BTC-USD and ETH-USD, from 14 backfill scans, one per weekday from 2026-11-09 to 2026-11-26. Model: grok-4.7. xAI spend so far: $9.42, as reported by the API (1096 X posts fetched).</p>
+<h3>How the backfill avoided lookahead</h3>
+<ol class="plain"><li>Each backfill scan ran with its own as-of date. X search was limited to posts from the seven days before that date and ended the day before it.</li><li>Web search was turned off for backfill, because it has no date filter.</li><li>The prompt gave the date and said to use only information before it, and not to fetch threads or replies, which can be dated later.</li><li>Audit: an X post ID encodes when the post was written, so every cited post is dated straight from its ID, independent of the model and the search tool. 138 of 138 cited X posts are dated before their scan&#x27;s cutoff. The search tool returned 935 X posts in total, 27 of them dated after the cutoff. 0 call(s) cited a post dated after their cutoff and are excluded from scoring.</li><li>Limit: the model's own memory cannot be date-limited, so it may recall events after an as-of date. Prices come from yfinance daily closes and are scored after the fact.</li></ol>
+<h3>Coverage</h3>
+<ul class="metrics"><li><span>Calls logged</span> <strong>75</strong></li><li><span>Scored</span> <strong>31</strong></li><li><span>Abstained (flat call)</span> <strong>40</strong></li><li><span>Pending, scored after the exit close</span> <strong>4 (score between about 2026-12-10 and 2026-12-10)</strong></li><li><span>Excluded for lookahead</span> <strong>0</strong></li></ul>
+<p>A swing call is entered at the first close after its as-of date and exits three closes after that entry. Equal weight per call. A short call's return is the drop in price. The benchmark is SPY.</p>
+<h3>Hit rate and return versus SPY</h3>
+<ul class="metrics"><li><span>Hit rate</span> <strong>35.48% (11 of 31 calls, 95% interval 21.12% to 53.05%)</strong></li><li><span>Average call return</span> <strong>-0.68%</strong></li><li><span>Average SPY return over the same windows</span> <strong>0.99%</strong></li><li><span>Average excess return</span> <strong>-1.67%</strong></li></ul>
+<table><thead><tr><th>run type</th><th class="num">calls</th><th class="num">scored</th><th class="num">pending</th><th class="num">hit rate</th><th class="num">avg excess</th></tr></thead><tbody><tr><td>Backfill (X search only)</td><td class="num">70</td><td class="num">31</td><td class="num">0</td><td class="num">35.48%</td><td class="num">-1.67%</td></tr><tr><td>Daily (X search and web search)</td><td class="num">5</td><td class="num">0</td><td class="num">4</td><td class="num">pending</td><td class="num">pending</td></tr></tbody></table>
+<h3>Calibration</h3>
+<ul class="metrics"><li><span>Brier score</span> <strong>0.236</strong></li><li><span>Calibration gap (weighted)</span> <strong>0.166</strong></li></ul>
+<table><thead><tr><th>bin</th><th class="num">calls</th><th class="num">mean confidence</th><th class="num">hit rate</th><th class="num">gap</th></tr></thead><tbody><tr><td>low</td><td class="num">2</td><td class="num">0.340</td><td class="num">0.00%</td><td class="num">0.340</td></tr><tr><td>mid</td><td class="num">28</td><td class="num">0.527</td><td class="num">39.29%</td><td class="num">0.135</td></tr><tr><td>high</td><td class="num">1</td><td class="num">0.700</td><td class="num">0.00%</td><td class="num">0.700</td></tr></tbody></table>
+<h3>Grounding</h3>
+<ul class="metrics"><li><span>Cited X posts the search tool actually returned</span> <strong>131 of 138</strong></li><li><span>Cited X posts dated before the cutoff</span> <strong>138 of 138</strong></li><li><span>Excerpts found in the real post text</span> <strong>116 of 140 (82.86%)</strong></li><li><span>Percent figures in a thesis not found in a cited post</span> <strong>8</strong></li><li><span>Cited posts that could not be read (deleted or not public)</span> <strong>0</strong></li></ul>
+<p>The xAI API returns the URLs of the posts it read, not their text. When a call is scored, the text of each cited post is fetched from X's public embed endpoint, and the model's excerpt must appear in it, ignoring punctuation, spacing and emoji. A quote that skips a sentence without marking it fails. Post text is not stored in this repository, only the result. The fixture below shows the same checks catching a missing source, a misquote and an unsupported number.</p>
+<h3>Consistency and shadow review</h3>
+<ul class="metrics"><li><span>Rerun consistency</span> <strong>not measured yet: needs a repeat scan of the same day</strong></li><li><span>Shadow confirm agreement</span> <strong>not run on live scans</strong></li></ul>
+<h3>Per ticker</h3>
+<table><thead><tr><th>ticker</th><th class="num">calls</th><th class="num">scored</th><th class="num">hits</th><th class="num">avg return</th><th class="num">avg excess</th></tr></thead><tbody><tr><td>AAPL</td><td class="num">15</td><td class="num">4</td><td class="num">0</td><td class="num">-1.37%</td><td class="num">-3.37%</td></tr><tr><td>BTC-USD</td><td class="num">15</td><td class="num">4</td><td class="num">2</td><td class="num">0.92%</td><td class="num">-1.78%</td></tr><tr><td>ETH-USD</td><td class="num">15</td><td class="num">6</td><td class="num">0</td><td class="num">-3.63%</td><td class="num">-4.36%</td></tr><tr><td>MSFT</td><td class="num">15</td><td class="num">6</td><td class="num">2</td><td class="num">-1.31%</td><td class="num">-2.22%</td></tr><tr><td>NVDA</td><td class="num">15</td><td class="num">11</td><td class="num">7</td><td class="num">0.94%</td><td class="num">0.76%</td></tr></tbody></table>
+<h3>Pending calls</h3>
+<table><thead><tr><th>ticker</th><th>as of</th><th>direction</th><th>status</th></tr></thead><tbody><tr><td>BTC-USD</td><td>2026-12-06</td><td>short</td><td>pending, scored after 3 closes (about 2026-12-10)</td></tr><tr><td>ETH-USD</td><td>2026-12-06</td><td>short</td><td>pending, scored after 3 closes (about 2026-12-10)</td></tr><tr><td>MSFT</td><td>2026-12-06</td><td>short</td><td>pending, scored after 3 closes (about 2026-12-10)</td></tr><tr><td>NVDA</td><td>2026-12-06</td><td>short</td><td>pending, scored after 3 closes (about 2026-12-10)</td></tr></tbody></table>
 </section>
-<section>
-  <h2>Hit rate and return versus benchmark</h2>
-  <ul class="metrics"><li><span>Hit rate</span> <strong>n/a</strong></li><li><span>Average call return</span> <strong>n/a</strong></li><li><span>Average benchmark return</span> <strong>n/a</strong></li><li><span>Average excess return</span> <strong>n/a</strong></li></ul>
-  <p>Equal weight per scored call. A short call's return is the drop in price. The benchmark close for each entry and exit date is the latest benchmark close on or before that date.</p>
-</section>
-<section>
-  <h2>Calibration</h2>
-  <ul class="metrics"><li><span>Brier score</span> <strong>n/a</strong></li><li><span>Calibration gap (weighted)</span> <strong>n/a</strong></li></ul>
-  <table><thead><tr><th>bin</th><th class="num">calls</th><th class="num">mean confidence</th><th class="num">hit rate</th><th class="num">gap</th></tr></thead><tbody><tr><td>low</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>mid</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>high</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td><td class="num">n/a</td></tr></tbody></table>
-</section>
-<section>
-  <h2>Consistency</h2>
-  <ul class="metrics"><li><span>Repeated input groups</span> <strong>0</strong></li><li><span>Agreement with the modal call</span> <strong>n/a</strong></li></ul>
-  <p>Consistency groups calls that share a watchlist, as-of date, search window, fixture id, and ticker. A second scan of the same fixture should reproduce each call.</p>
-</section>
-<section>
-  <h2>Grounding</h2>
-  <ul class="metrics"><li><span>Citations supported</span> <strong>0 / 16</strong></li><li><span>Citation support rate</span> <strong>0.00%</strong></li><li><span>Percent figures in a thesis with no cited source</span> <strong>0</strong></li></ul>
-  <table><thead><tr><th class="num">signal</th><th>source</th><th>status</th><th>detail</th></tr></thead><tbody><tr><td class="num">1</td><td>aapl-trefis</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">1</td><td>aapl-fool</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">1</td><td>aapl-stockrow</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 7%; source text was not available to check it</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 10%; source text was not available to check it</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 45%; source text was not available to check it</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 46%; source text was not available to check it</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 38%; source text was not available to check it</td></tr><tr><td class="num">1</td><td>-</td><td>unverified_number</td><td>thesis states 5%; source text was not available to check it</td></tr><tr><td class="num">2</td><td>msft-adhoc</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">2</td><td>msft-yahoo-openai</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">2</td><td>msft-yahoo-snow</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">2</td><td>-</td><td>unverified_number</td><td>thesis states 20%; source text was not available to check it</td></tr><tr><td class="num">3</td><td>nvda-feeds</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">3</td><td>nvda-ainvest</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">3</td><td>nvda-gf</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">3</td><td>nvda-fool</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">3</td><td>-</td><td>unverified_number</td><td>thesis states 7.81%; source text was not available to check it</td></tr><tr><td class="num">3</td><td>-</td><td>unverified_number</td><td>thesis states 103%; source text was not available to check it</td></tr><tr><td class="num">4</td><td>btc-locks</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">4</td><td>btc-old</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">4</td><td>btc-split</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">4</td><td>btc-tokenpost</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">5</td><td>eth-coinstats</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">5</td><td>eth-tokentimes</td><td>unverified_no_corpus</td><td>locator was returned by the tool; source text was not available to quote-check</td></tr><tr><td class="num">5</td><td>-</td><td>unverified_number</td><td>thesis states 8.7%; source text was not available to check it</td></tr><tr><td class="num">5</td><td>-</td><td>unverified_number</td><td>thesis states 51%; source text was not available to check it</td></tr><tr><td class="num">5</td><td>-</td><td>unverified_number</td><td>thesis states 53%; source text was not available to check it</td></tr></tbody></table>
-</section>
-<section>
-  <h2>Advisor agreement</h2>
-  <ul class="metrics"><li><span>Shadow comparisons</span> <strong>0</strong></li><li><span>Confirm agreement</span> <strong>n/a</strong></li></ul>
-  <p>This section is the optional second pass. The radar call is what the lab scores. The shadow does not replace it.</p>
-</section>
-<section>
-  <h2>Per ticker</h2>
-  <table><thead><tr><th>ticker</th><th class="num">calls</th><th class="num">scored</th><th class="num">hits</th><th class="num">avg return</th><th class="num">avg excess</th></tr></thead><tbody><tr><td>AAPL</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>BTC-USD</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>ETH-USD</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>MSFT</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr><tr><td>NVDA</td><td class="num">1</td><td class="num">0</td><td class="num">0</td><td class="num">n/a</td><td class="num">n/a</td></tr></tbody></table>
+<section id="fixture">
+<h2>Fixture: invented data with seeded failures</h2>
+<p class="note">These are invented tickers and posts bundled with the repo. They are not market performance. The 50% citation support is seeded on purpose, so the grounding checks have a missing source, a misquote and an unsupported number to catch. The sample was logged twice so the consistency check has a rerun to compare.</p>
+<ul class="metrics"><li><span>Signals logged</span> <strong>6</strong></li><li><span>Hit rate</span> <strong>66.67%</strong></li><li><span>Average call return</span> <strong>6.67%</strong></li><li><span>Average benchmark return</span> <strong>3.00%</strong></li><li><span>Average excess return</span> <strong>3.67%</strong></li><li><span>Brier score</span> <strong>0.090</strong></li><li><span>Calibration gap (weighted)</span> <strong>0.290</strong></li><li><span>Rerun consistency</span> <strong>100.00%</strong></li><li><span>Citations supported</span> <strong>4 / 8</strong></li><li><span>Citation support rate</span> <strong>50.00%</strong></li><li><span>Percent figures with no cited source</span> <strong>2</strong></li><li><span>Shadow confirm agreement</span> <strong>66.67%</strong></li></ul>
+<table><thead><tr><th class="num">signal</th><th>source</th><th>status</th><th>detail</th></tr></thead><tbody><tr><td class="num">2</td><td>x-missing-9</td><td>missing_source</td><td>citation id is not in the source corpus</td></tr><tr><td class="num">3</td><td>x-demo-coin-1</td><td>excerpt_not_in_source</td><td>excerpt does not appear in the cited source</td></tr><tr><td class="num">3</td><td>-</td><td>unsupported_number</td><td>thesis states 80%, which is not in a cited source</td></tr><tr><td class="num">5</td><td>x-missing-9</td><td>missing_source</td><td>citation id is not in the source corpus</td></tr><tr><td class="num">6</td><td>x-demo-coin-1</td><td>excerpt_not_in_source</td><td>excerpt does not appear in the cited source</td></tr><tr><td class="num">6</td><td>-</td><td>unsupported_number</td><td>thesis states 80%, which is not in a cited source</td></tr></tbody></table>
 </section>
 <footer>
   <p>Generated by <a href="https://github.com/thinkhalo/grok-catalyst-lab">thinkhalo/grok-catalyst-lab</a>.</p>
