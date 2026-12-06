@@ -1,0 +1,298 @@
+{
+  "ideas": [
+    {
+      "ticker": "AAPL",
+      "direction": "flat",
+      "thesis": "Posts cast Apple as a holdout while the AI trade cools: one headline says Apple has outperformed the Nasdaq 100 since ChatGPT launched, and another says AAPL is kissing highs while indexes near correction territory. A different post says the clear move is to rotate out of AAPL into NVDA, and a later post says AAPL insiders sold $130.0M and bought none in the last 90 days. The set does not contain a fresh earnings result or a guidance figure the posts agree on, so the call is flat.",
+      "sentiment": 0.0,
+      "confidence": 0.4,
+      "horizon": "swing",
+      "catalysts": [
+        {
+          "category": "hype",
+          "summary": "Several posts describe Apple as a safe haven that is outperforming the AI-heavy tape or kissing highs while indexes near correction territory.",
+          "citation_ids": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "category": "other",
+          "summary": "Other posts say to rotate out of Apple into Nvidia, and that insiders sold $130.0M and bought none in the last 90 days.",
+          "citation_ids": [
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_id": "1",
+          "kind": "x_post",
+          "locator": "2123797413336875200",
+          "excerpt": "Apple Outperforms Nasdaq 100 Since ChatGPT Launch as AI Trade Cools"
+        },
+        {
+          "source_id": "2",
+          "kind": "x_post",
+          "locator": "2123758848607437071",
+          "excerpt": "AAPL seems to be in a different world. With overall indexes nearing correction territory, AAPL is kissing ATHs."
+        },
+        {
+          "source_id": "3",
+          "kind": "x_post",
+          "locator": "2123796243625443593",
+          "excerpt": "The clear move right now is:\n\nRotate out of $AAPL into $NVDA"
+        },
+        {
+          "source_id": "4",
+          "kind": "x_post",
+          "locator": "2125781146998903219",
+          "excerpt": "Insider check: $AAPL insiders sold $130.0M and bought none in the last 90 days."
+        }
+      ]
+    },
+    {
+      "ticker": "MSFT",
+      "direction": "flat",
+      "thesis": "A post reports that Microsoft declared a Code Red after a massive 24-hour outage, with shares under $500 and trading down 3.66% over the past week, and another post lists Bill Ackman as selling Microsoft and shows MSFT at -34.5%. A rumor post says MSFT and AMZN are to have layoffs in January. A separate post says Microsoft stock rose 4% thanks to a 48% boost in Azure revenue, so the bearish outage and selling claims and the bullish cloud claim do not support one direction.",
+      "sentiment": -0.1,
+      "confidence": 0.37,
+      "horizon": "swing",
+      "catalysts": [
+        {
+          "category": "other",
+          "summary": "Microsoft reportedly declared a Code Red after a 24-hour Microsoft 365 outage, and the shares were under $500 and down 3.66% on the week.",
+          "citation_ids": [
+            "1"
+          ]
+        },
+        {
+          "category": "other",
+          "summary": "A post lists Bill Ackman as selling Microsoft with MSFT at -34.5%, and a rumor post says Microsoft and Amazon are to have layoffs in January.",
+          "citation_ids": [
+            "2",
+            "3"
+          ]
+        },
+        {
+          "category": "earnings",
+          "summary": "A post says Microsoft stock rose 4% thanks to a 48% boost in Azure revenue.",
+          "citation_ids": [
+            "4"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_id": "1",
+          "kind": "x_post",
+          "locator": "2125352437955350782",
+          "excerpt": "Microsoft reportedly declared a \"Code Red\" after a massive 24-hour outage exposed major weaknesses in its Microsoft 365 systems.\n\nMicrosoft $MSFT shares fall under $500, Trading -3.66% the past week."
+        },
+        {
+          "source_id": "2",
+          "kind": "x_post",
+          "locator": "2123683778321367145",
+          "excerpt": "SELL Microsoft ... $MSFT -34.5%"
+        },
+        {
+          "source_id": "3",
+          "kind": "x_post",
+          "locator": "2123667611393392872",
+          "excerpt": "RUMOR: $MSFT $AMZN to have layoffs in January"
+        },
+        {
+          "source_id": "4",
+          "kind": "x_post",
+          "locator": "2124001856657543624",
+          "excerpt": "Microsoft stock rises 4% thanks to a 48% boost in Azure revenue."
+        }
+      ]
+    },
+    {
+      "ticker": "NVDA",
+      "direction": "long",
+      "thesis": "NVIDIA posts report a large earnings beat, with revenue of $115.8B versus about $109B expected, adjusted EPS of $2.68 versus about $2.47 expected, and a gross margin of 74.9%. A recap in the same window has revenue up 103% year over year and data center up 110%, with Q4 guidance of about $130B, and it calls the print a massive beat and raise with extremely strong AI demand. The shares still sold off, with one post putting the price down 12% this week and a weekly recap putting Nvidia down 22.92% for the week, so this is a swing long on the beat and the raised guide rather than on the tape.",
+      "sentiment": 0.35,
+      "confidence": 0.52,
+      "horizon": "swing",
+      "catalysts": [
+        {
+          "category": "earnings",
+          "summary": "NVIDIA beat expectations with revenue of $115.8B versus about $109B, adjusted EPS of $2.68 versus about $2.47, gross margin of 74.9%, and revenue up 103% year over year.",
+          "citation_ids": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        {
+          "category": "guidance",
+          "summary": "A recap gives Q4 guidance of about $130B and data center up 110%, and calls the print a massive beat and raise with extremely strong AI demand.",
+          "citation_ids": [
+            "3"
+          ]
+        },
+        {
+          "category": "other",
+          "summary": "The stock sold off anyway: one post has the price down 12% this week, and a weekly recap has Nvidia down 22.92% for the week of Nov 16 to 20.",
+          "citation_ids": [
+            "2",
+            "4"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_id": "1",
+          "kind": "x_post",
+          "locator": "2123642947883168210",
+          "excerpt": "Revenue: $115.8B vs ~$109B expected ... Adjusted EPS: $2.68 vs ~$2.47 expected ... Gross Margin: 74.9%"
+        },
+        {
+          "source_id": "2",
+          "kind": "x_post",
+          "locator": "2123836772421603538",
+          "excerpt": "$NVDA revenue: +103% YoY\n$NVDA price: -12% this week"
+        },
+        {
+          "source_id": "3",
+          "kind": "x_post",
+          "locator": "2125561486634291386",
+          "excerpt": "Revenue: $115.8B (+103% YoY)\nData Center: +110%\nQ4 guidance: ~$130B\nMassive beat and raise\nAI demand remains extremely strong"
+        },
+        {
+          "source_id": "4",
+          "kind": "x_post",
+          "locator": "2123949938501665214",
+          "excerpt": "$NVDA  −22.92% ... Nvidia reported record revenue and still lost nearly 23% on the week."
+        }
+      ]
+    },
+    {
+      "ticker": "BTC-USD",
+      "direction": "flat",
+      "thesis": "One post says Bitcoin hit $55,251, bounced 8% back above $60,000, saw $2.67B liquidated in 24h, and that November is still down 20%, and it asks whether that bounce is a dead-cat or the bottom. Another post says Galaxy warns of a deeper slide on a close below $58,525, while a third says the total exchange balance fell by 9,847.67 BTC in 24h. A holder list shows 851,305 BTC at Strategy after adding 457, but the price calls in the set still split, so the call is flat.",
+      "sentiment": 0.0,
+      "confidence": 0.35,
+      "horizon": "swing",
+      "catalysts": [
+        {
+          "category": "other",
+          "summary": "Price posts show a dip to $55,251, an 8% bounce back above $60,000, $2.67B liquidated in 24h, November still down 20%, and a Galaxy warning on a close below $58,525.",
+          "citation_ids": [
+            "1",
+            "2"
+          ]
+        },
+        {
+          "category": "onchain",
+          "summary": "Exchange balances fell by 9,847.67 BTC in 24h, and a holder list shows Strategy at 851,305 BTC after adding 457.",
+          "citation_ids": [
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_id": "1",
+          "kind": "x_post",
+          "locator": "2124320714044170531",
+          "excerpt": "Hit $55,251 on Saturday ... Bounced +8% back above $60,000 ... $2.67B liquidated in 24h ... November is still -20%+ ... Dead-cat bounce or the bottom?"
+        },
+        {
+          "source_id": "2",
+          "kind": "x_post",
+          "locator": "2126011659848155269",
+          "excerpt": "Bitcoin risks a deeper slide on a close below $58,525, Galaxy warns."
+        },
+        {
+          "source_id": "3",
+          "kind": "x_post",
+          "locator": "2124469573256630305",
+          "excerpt": "Total exchange balance fell by 9,847.67 BTC in 24h to 2,585,394.67 BTC"
+        },
+        {
+          "source_id": "4",
+          "kind": "x_post",
+          "locator": "2125827617274171593",
+          "excerpt": "(851,305 BTC) +457"
+        }
+      ]
+    },
+    {
+      "ticker": "ETH-USD",
+      "direction": "short",
+      "thesis": "Named holders were selling: F2Pool co-founder Wang Chun sold 3,885 ETH worth approximately $6.58 million, an Ethereum Foundation-linked wallet converted another 2,500 ETH worth approximately $3.88M into stablecoins, and an ICO whale sold its remaining 45,000 ETH worth $75.35M. Exchange reserves increased to approximately 14.57 million ETH, Binance recorded net inflows of 17,485 ETH, and around $64 million flowed out of US spot Ethereum ETFs on November 24. A post from the slide put Ethereum at $1,538, down 42% from a September high of $2,803, with $541M in ETH longs liquidated, so the call is short on that distribution rather than on a bounce.",
+      "sentiment": -0.42,
+      "confidence": 0.47,
+      "horizon": "swing",
+      "catalysts": [
+        {
+          "category": "onchain",
+          "summary": "F2Pool co-founder Wang Chun sold 3,885 ETH, an Ethereum Foundation-linked wallet converted 2,500 ETH to stablecoins, and an ICO whale sold its remaining 45,000 ETH.",
+          "citation_ids": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        {
+          "category": "onchain",
+          "summary": "Exchange reserves increased to approximately 14.57 million ETH and Binance recorded net inflows of 17,485 ETH as prices declined.",
+          "citation_ids": [
+            "4"
+          ]
+        },
+        {
+          "category": "other",
+          "summary": "Around $64 million flowed out of US spot Ethereum ETFs on November 24, and a price post put ETH at $1,538, down 42% from a September high of $2,803, with $541M in longs liquidated.",
+          "citation_ids": [
+            "5",
+            "6"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_id": "1",
+          "kind": "x_post",
+          "locator": "2124326420314812476",
+          "excerpt": "F2Pool co-founder Wang Chun sold 3,885 #ETH worth approximately $6.58 million"
+        },
+        {
+          "source_id": "2",
+          "kind": "x_post",
+          "locator": "2124363461245497758",
+          "excerpt": "An Ethereum Foundation-linked wallet converted another 2,500 $ETH worth approximately $3.88M into stablecoins"
+        },
+        {
+          "source_id": "3",
+          "kind": "x_post",
+          "locator": "2125889713857077543",
+          "excerpt": "The whale sold its remaining 45,000 $ETH worth $75.35M"
+        },
+        {
+          "source_id": "4",
+          "kind": "x_post",
+          "locator": "2123700599762079862",
+          "excerpt": "Ethereum exchange reserves have increased to approximately 14.57 MILLION ETH.\n\nBinance recorded net inflows of 17,485 ETH as prices declined."
+        },
+        {
+          "source_id": "5",
+          "kind": "x_post",
+          "locator": "2125700221900591374",
+          "excerpt": "Around $64 million flowed out of US spot Ethereum ETFs on November 24."
+        },
+        {
+          "source_id": "6",
+          "kind": "x_post",
+          "locator": "2124263489644662967",
+          "excerpt": "Ethereum crashes to $1,538 ... Down 42% from September high of $2,803 as $541M in ETH longs got liquidated."
+        }
+      ]
+    }
+  ]
+}
