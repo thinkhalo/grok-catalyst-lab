@@ -9,9 +9,11 @@ It does not place orders, and it does not read an account. Fixture mode runs wit
 
 [See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/)
 
+Live: a weekday Grok scan runs on GitHub Actions and republishes the scorecard.
+
 ## Why I built this
 
-I run a personal trading system where Grok already sits as a shadow model. I wanted real numbers on when Grok beats my primary model, not a gut feel. My day job is leading QA and test engineering (Sr Director, QA and Innovation Engineering), so evaluating model output is what I do all day.
+I run a personal trading system and I'm adding Grok to it as a shadow model next to my primary model. I wanted real numbers on when Grok beats it, not a gut feel. My day job is leading QA and test engineering (Sr Director, QA and Innovation Engineering), so evaluating model output is what I do all day.
 
 ## Why Grok
 
@@ -123,7 +125,9 @@ Live scans call the xAI Responses API (`POST https://api.x.ai/v1/responses`) wit
 
 ## Live Grok runs
 
-A scheduled weekday scan of the public demo watchlist (`AAPL`, `MSFT`, `NVDA`, `BTC-USD`, `ETH-USD`) is coming. The workflow is already in [`.github/workflows/daily-radar.yml`](.github/workflows/daily-radar.yml). It stays idle until an `XAI_API_KEY` Actions secret is set on the repo. This repo does not ship with a key. When that is in place, each weekday run will call Grok live, score the log against public prices, and publish the updated scorecard to the [Pages site](https://thinkhalo.github.io/grok-catalyst-lab/).
+A weekday scan of the public demo watchlist (`AAPL`, `MSFT`, `NVDA`, `BTC-USD`, `ETH-USD`) is live. It runs on GitHub Actions, scores the log against public prices, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). See the [latest runs](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/daily-radar.yml).
+
+The first live run was Dec 5, 2026: five `grok-4.7` calls on AAPL, MSFT, NVDA, BTC-USD, and ETH-USD. Swing calls need three later closes before they are scored, so hit rate and return will fill in over the next few weekday runs.
 
 ## Architecture
 
