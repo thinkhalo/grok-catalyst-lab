@@ -3,6 +3,9 @@
 Feedback for xAI on the `x_search` tool in the Responses API. Everything below is re-derived from
 this repo's stored scan log by `scripts/repro_x_search_cutoff.py`, with no API call.
 
+A shorter note, with a standalone repro and a bug report you can paste, is in
+[x-search-date-filter-bug.md](x-search-date-filter-bug.md).
+
 ## Summary
 
 - The docs say `from_date` and `to_date` limit results to posts from 00:00 UTC on `from_date` up

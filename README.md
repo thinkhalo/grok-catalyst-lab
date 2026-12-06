@@ -2,12 +2,49 @@
 
 [![tests](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/tests.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![scorecard](https://img.shields.io/badge/scorecard-GitHub%20Pages-blue)](https://thinkhalo.github.io/grok-catalyst-lab/)
+
+![Live scorecard](docs/scorecard.png)
 
 Grok Catalyst Lab uses Grok's live X and web search to turn posts about a watchlist into structured trade ideas with cited sources, then a local quality lab paper-trades every call and scores it: hit rate, return versus buy and hold, calibration, rerun consistency, and whether the cited posts actually say what the model claims.
 
 It does not place orders, and it does not read an account. Fixture mode runs with no API key. Live mode needs only `XAI_API_KEY`.
 
 [See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/)
+
+## Quickstart
+
+About five minutes. Python 3.11 or newer.
+
+```bash
+git clone https://github.com/thinkhalo/grok-catalyst-lab.git
+cd grok-catalyst-lab
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Open `.env` and set `XAI_API_KEY` to your xAI key. The other lines can stay as they are.
+
+One live scan of the demo watchlist (AAPL, MSFT, NVDA, BTC-USD, ETH-USD). This calls the API and spends credits:
+
+```bash
+python -m grok_catalyst_lab radar scan
+```
+
+The published scorecard is [here](https://thinkhalo.github.io/grok-catalyst-lab/). To rebuild the page from the log you just wrote:
+
+```bash
+pip install yfinance
+bash scripts/score_live.sh
+```
+
+Then open `docs/index.html`. A scan from today stays pending until three closes after the entry.
+
+No key yet? Use the offline path in [Try it in 60 seconds](#try-it-in-60-seconds).
+
+On a fork, add one Actions secret named `XAI_API_KEY` and turn Actions on. Daily radar and backfill use that secret and nothing else. If it is missing, they skip the scan instead of failing. Tests and the score workflow need no key. Turn on GitHub Pages from the default branch, folder `/docs`, if you want your own scorecard URL. A scheduled workflow stays off until Actions is enabled on the fork.
 
 Status, 2026-12-05: 75 live API calls are logged and scored (Nov 9 to 26). The xAI API account is out of credits, so the weekday API scan is failing until it is topped up. A second path, a Grok Build agent writing calls from saved X posts, has its first day scored, and its daily automation is ready but not switched on.
 
@@ -191,7 +228,7 @@ python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.d
 
 ## Findings and open eval
 
-- [x_search date filter finding](docs/FINDINGS_x_search_date_filter.md): in 14 dated backfill scans, 531 of 922 returned posts were written on or after the documented end of the window (`to_date` 00:00 UTC), and in one scan 27 posts were written up to 2 hours 50 minutes after the end of `to_date` even in US Eastern time. None was cited. `scripts/repro_x_search_cutoff.py` re-derives every number from the stored log with no API call.
+- [x_search date filter bug](docs/x-search-date-filter-bug.md): what the docs say, what the saved scans show, the workaround, and a one-day repro that reads `XAI_API_KEY` from the environment. The full count table is in [FINDINGS_x_search_date_filter.md](docs/FINDINGS_x_search_date_filter.md). In 14 dated backfill scans, 531 of 922 returned posts were written on or after the documented end of the window (`to_date` 00:00 UTC), and in one scan 27 posts were written up to 2 hours 50 minutes after the end of `to_date` even in US Eastern time. None was cited. `scripts/repro_x_search_cutoff.py` re-derives every number from the stored log with no API call.
 - [Open grounding eval](docs/GROUNDING_EVAL.md): `python -m grok_catalyst_lab eval grounding --input answers.json` grades any model's X-grounded answers (are the quotes really in the cited posts, are the percent figures supported). The published dataset has the 140 excerpts grok-4.7 cited, labeled. Baseline: 116 of 140 found in the post (82.86%), 8 unsupported percent figures in 6 answers.
 
 ## Grok Build mode
@@ -213,7 +250,7 @@ The repo is a GitHub template. To run a radar on your own symbols:
 1. Click **Use this template** (or fork), then delete `data/calls.db`, `data/build.db`, and the files in `data/build_inputs/` and `data/build_calls/`. Those are my results.
 2. Edit `radar.config.json`: your `symbols`, an X search query for each, and the lookback window. Symbols use yfinance names (`AAPL`, `BTC-USD`).
 3. Pick a path:
-   - **xAI API:** add an `XAI_API_KEY` repo secret. `daily-radar` scans each weekday, `backfill` fills past days.
+   - **xAI API:** add one repo secret, `XAI_API_KEY`. That is the only secret `daily-radar` and `backfill` read. `daily-radar` scans each weekday, `backfill` fills past days. `tests` and `score` need no key.
    - **Grok Build:** follow [docs/RUN_ON_GROK_BUILD.md](docs/RUN_ON_GROK_BUILD.md). No API key; a cloud agent reads X and writes the calls. For a one-off run on a past day, paste [prompts/fork_agent_prompt.md](prompts/fork_agent_prompt.md) into a Grok Build cloud agent.
 4. Turn on GitHub Pages from `main` `/docs` to publish the scorecard.
 
@@ -273,7 +310,9 @@ The tests stay offline. They cover JSON parsing, the search-tool request (includ
 | `XAI_API_KEY` | Required for a live scan. Never commit it. |
 | `XAI_MODEL` | Primary Grok model. Default `grok-4.7`. |
 | `XAI_SHADOW_MODEL` | Optional second Grok model. Empty uses the demo baseline. |
+| `XAI_SHADOW_TIMEOUT` | Seconds to wait for the shadow reviewer. Default `90`. |
 | `XAI_MAX_TURNS` | Cap on agentic search turns. Default `3`. |
+| `XAI_TIMEOUT` | Seconds to wait for one xAI call. Default `240`. |
 | `XAI_LOOKBACK_DAYS` | How many days of X posts to request. Default `7`. |
 
 ## Roadmap
