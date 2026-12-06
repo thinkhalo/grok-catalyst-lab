@@ -1,0 +1,16 @@
+{
+  "name": "public-demo",
+  "note": "Widely followed symbols for a demo radar. Not a portfolio and not a set of positions. Fork the repo and edit this file to run your own.",
+  "symbols": ["AAPL", "MSFT", "NVDA", "BTC-USD", "ETH-USD"],
+  "x_queries": {
+    "AAPL": "(AAPL OR \"Apple stock\" OR \"Apple earnings\") lang:en -is:retweet",
+    "MSFT": "(MSFT OR \"Microsoft stock\" OR \"Microsoft earnings\") lang:en -is:retweet",
+    "NVDA": "(NVDA OR Nvidia OR \"Nvidia earnings\") lang:en -is:retweet",
+    "BTC-USD": "(BTC OR Bitcoin OR #BTC) lang:en -is:retweet",
+    "ETH-USD": "(ETH OR Ethereum OR #ETH) lang:en -is:retweet"
+  },
+  "lookback_days": 7,
+  "pages_per_symbol": 2,
+  "results_per_page": 25,
+  "benchmark": "SPY"
+}

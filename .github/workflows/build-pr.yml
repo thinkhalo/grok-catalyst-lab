@@ -1,0 +1,76 @@
+name: build-pr
+
+# Checks a pull request that adds Grok Build inputs or calls. Optional auto-merge, off by default:
+# set the repository variable AUTO_MERGE_BUILD_PRS to "true" to merge passing PRs that only touch
+# data/build_inputs/ and data/build_calls/, then start the score workflow.
+on:
+  pull_request:
+    paths:
+      - "data/build_calls/*.json"
+      - "data/build_inputs/*.json"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      only_data: ${{ steps.files.outputs.only_data }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Changed files
+        id: files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only "$BASE" HEAD > changed.txt
+          cat changed.txt
+          if grep -vE '^data/build_(inputs|calls)/[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$' changed.txt; then
+            echo "only_data=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "only_data=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tests
+        run: python -m pytest
+
+      - name: Check each calls file against its inputs
+        run: |
+          set -euo pipefail
+          for calls in $(grep -E '^data/build_calls/.*\.json$' changed.txt || true); do
+            day="$(basename "$calls")"
+            python -m grok_catalyst_lab radar build --inputs "data/build_inputs/$day" --calls "$calls" --dry-run
+          done
+
+  automerge:
+    needs: check
+    if: >-
+      vars.AUTO_MERGE_BUILD_PRS == 'true' &&
+      needs.check.outputs.only_data == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Merge and score
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" -R "$REPO" --squash --delete-branch
+          # A merge made with the workflow token does not fire push workflows, so start scoring directly.
+          gh workflow run score.yml -R "$REPO" --ref main

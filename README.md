@@ -9,7 +9,7 @@ It does not place orders, and it does not read an account. Fixture mode runs wit
 
 [See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/)
 
-Live: a weekday Grok scan runs on GitHub Actions and republishes the scorecard.
+Status, 2026-12-05: 75 live API calls are logged and scored (Nov 9 to 26). The xAI API account is out of credits, so the weekday API scan is failing until it is topped up. A second path, a Grok Build agent writing calls from saved X posts, has its first day scored, and its daily automation is ready but not switched on.
 
 ## Why I built this
 
@@ -201,9 +201,23 @@ The xAI API needs credits for every scan, and the account ran out partway throug
 - `data/build_inputs/2026-11-27.json` has 224 X posts for the five watchlist symbols, all written before 2026-11-27 00:00 US Eastern (the same cutoff the API backfill uses). They were pulled with a read-only X full-archive search, and each post was checked against the cutoff by its timestamp and by the time encoded in its post ID.
 - The agent writes `data/build_calls/2026-11-27.json` in the same call schema the live radar returns. `radar build` validates it: one call per symbol, every citation is one of the supplied posts, every excerpt is word for word from that post, every percent figure in a thesis is in a cited post.
 - Calls are logged as mode `grok_build`, scored and quote-checked like everything else, and shown as their own row on the scorecard, outside the live totals.
-- No agent has written calls yet, so that row is empty. I am not writing calls by hand to fill it.
+- First result, 2026-11-27: the agent made 2 directional calls out of 5 (NVDA long, ETH-USD short; AAPL, MSFT and BTC-USD flat). Both lost: 0 of 2 hits, average excess return -2.21% versus SPY. 21 of 22 cited excerpts were found in the real post text. One day is not a result, only proof that the path works end to end.
+- Running it daily on a Grok Build automation instead of API credits is set up but not switched on. See [docs/RUN_ON_GROK_BUILD.md](docs/RUN_ON_GROK_BUILD.md).
 
 This is one day and five calls, which is a demonstration of the path, not a result. The steps, rules and checks are in [docs/GROK_BUILD_MODE.md](docs/GROK_BUILD_MODE.md). The workflow is `.github/workflows/score.yml`, which needs no xAI key.
+
+## Run your own
+
+The repo is a GitHub template. To run a radar on your own symbols:
+
+1. Click **Use this template** (or fork), then delete `data/calls.db`, `data/build.db`, and the files in `data/build_inputs/` and `data/build_calls/`. Those are my results.
+2. Edit `radar.config.json`: your `symbols`, an X search query for each, and the lookback window. Symbols use yfinance names (`AAPL`, `BTC-USD`).
+3. Pick a path:
+   - **xAI API:** add an `XAI_API_KEY` repo secret. `daily-radar` scans each weekday, `backfill` fills past days.
+   - **Grok Build:** follow [docs/RUN_ON_GROK_BUILD.md](docs/RUN_ON_GROK_BUILD.md). No API key; a cloud agent reads X and writes the calls. For a one-off run on a past day, paste [prompts/fork_agent_prompt.md](prompts/fork_agent_prompt.md) into a Grok Build cloud agent.
+4. Turn on GitHub Pages from `main` `/docs` to publish the scorecard.
+
+Every path ends in the same scorer, grounding checks and scorecard, so results from different paths stay comparable and never mix.
 
 ## Architecture
 

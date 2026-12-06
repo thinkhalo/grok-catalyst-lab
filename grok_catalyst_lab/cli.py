@@ -15,6 +15,7 @@ from grok_catalyst_lab.advisor import (
     ScriptedReviewer,
     ShadowComparison,
 )
+from grok_catalyst_lab import inputs_builder
 from grok_catalyst_lab.baseline import BaselineAdvisor
 from grok_catalyst_lab.build_mode import MODE, load_inputs, render_prompt, scan_from_calls, validate
 from grok_catalyst_lab.eval_grounding import grade, load_answers, load_posts, render_text
@@ -44,7 +45,8 @@ from grok_catalyst_lab.xai_client import XaiClient, client_from_env
 DEFAULT_DB = Path(".lab/calls.db")
 DEFAULT_PRICES = PACKAGE_FIXTURES / "prices.json"
 DEFAULT_CORPUS = PACKAGE_FIXTURES / "citation_corpus.json"
-DEFAULT_WATCHLIST = PACKAGE_FIXTURES / "watchlist.json"
+DEFAULT_CONFIG = Path("radar.config.json")
+DEFAULT_WATCHLIST = DEFAULT_CONFIG if DEFAULT_CONFIG.exists() else PACKAGE_FIXTURES / "watchlist.json"
 DEFAULT_BUILD_DB = Path("data/build.db")
 DEFAULT_RECORDING = PACKAGE_FIXTURES / "recorded_scan.json"
 
@@ -91,6 +93,17 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--print-prompt", action="store_true", help="Print the prompt for the agent and exit.")
     build.add_argument("--print-schema", action="store_true", help="Print the calls JSON schema and exit.")
     build.set_defaults(func=_build)
+
+    inputs = radar_sub.add_parser(
+        "inputs",
+        help="Plan the X searches for a day, or turn saved search responses into a Grok Build inputs file.",
+    )
+    inputs.add_argument("--as-of", required=True, help="As-of date, YYYY-MM-DD. Posts must be before 00:00 US Eastern that day.")
+    inputs.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    inputs.add_argument("--plan", action="store_true", help="Print the exact X search calls to make, as JSON.")
+    inputs.add_argument("--raw", type=Path, help="Folder of saved responses named <SYMBOL>__<page>.json.")
+    inputs.add_argument("--out", type=Path, default=None, help="Default data/build_inputs/<as_of>.json.")
+    inputs.set_defaults(func=_inputs)
 
     backfill = radar_sub.add_parser(
         "backfill",
@@ -228,6 +241,23 @@ def _eval_grounding(args: argparse.Namespace) -> int:
         print(render_text(report, details=args.details))
     if args.fail_under is not None and (report.excerpt_match_rate or 0.0) < args.fail_under:
         return 1
+    return 0
+
+
+def _inputs(args: argparse.Namespace) -> int:
+    config = inputs_builder.load_config(args.config)
+    if args.plan:
+        print(json.dumps(inputs_builder.plan(config, args.as_of), indent=2))
+        return 0
+    if args.raw is None:
+        raise RuntimeError("pass --plan, or --raw with the saved search responses")
+    doc = inputs_builder.build(config, args.as_of, args.raw)
+    out = args.out or Path("data/build_inputs") / f"{args.as_of}.json"
+    if out.exists():
+        raise RuntimeError(f"{out} already exists; inputs for a day are written once")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=1, ensure_ascii=True) + "\n", encoding="utf-8")
+    print(f"wrote {out}: {doc['post_count']} posts from {doc['search_calls']} search responses, all before {doc['cutoff_utc']}")
     return 0
 
 
