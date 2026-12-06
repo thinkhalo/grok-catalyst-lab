@@ -10,8 +10,9 @@ A shorter note, with a standalone repro and a bug report you can paste, is in
 
 - The docs say `from_date` and `to_date` limit results to posts from 00:00 UTC on `from_date` up
   to, but not including, `to_date` ([X Search docs](https://docs.x.ai/developers/tools/x-search)).
-- In 14 dated scans, 531 of the 922 distinct posts the tool returned (57.6%) were written on or
-  after 00:00 UTC on `to_date`, so outside the documented window. This happened in all 14 scans.
+- In 14 dated scans, 531 of 922 posts (57.6%) were written on or
+  after 00:00 UTC on `to_date`, so outside the documented window. The 922 dedupes ids inside each
+  scan and then adds the scans, so a post in two scans is counted twice (796 different ids). This happened in all 14 scans.
 - In 13 of the 14 scans, the newest returned post was written between 23:00 and 23:59 US Eastern
   on `to_date`. That pattern fits a filter that treats `to_date` as inclusive and counts days in US
   Eastern time, not one that excludes `to_date` in UTC.

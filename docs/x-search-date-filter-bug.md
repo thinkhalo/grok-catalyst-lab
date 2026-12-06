@@ -16,10 +16,10 @@ Fourteen backfill scans, as-of dates 2026-11-09 through 2026-11-26, each one `PO
 
 Post times come from the X post id. An id is a Snowflake id: `(id >> 22) + 1288834974657` is milliseconds since the Unix epoch. Example from the log: `2120786255575224337` is 2026-11-12 07:50:20.289 UTC. That does not depend on the model.
 
-Of 922 distinct posts in the citation URLs:
+The citation URLs were deduped inside each scan, then added up. That total is 922. The same post can appear in more than one scan, and 126 ids do, so there are 796 different posts in the log. The 922 figure counts a repeated id again in each scan. The 57.6% below is 531 of those 922 per-scan posts.
 
 - 0 were written before `from_date` 00:00 UTC.
-- 531 (57.6%) were written on or after `to_date` 00:00 UTC, which the docs exclude. This happened in all 14 scans.
+- 531 (57.6% of the per-scan total) were written on or after `to_date` 00:00 UTC, which the docs exclude. This happened in all 14 scans.
 - In 13 of the 14 scans the newest post was between 23:00 and 23:59 US Eastern on `to_date`. On these November dates that is UTC-5. That pattern fits a filter that treats `to_date` as an inclusive US Eastern day, not an exclusive UTC midnight.
 - In the scan with as-of 2026-11-12 and `to_date` 2026-11-11, 27 of 55 posts were written after 2026-11-12 00:00 US Eastern, from 27 minutes to 2 hours 50 minutes past that midnight (05:27 to 07:50 UTC on 2026-11-12). None of those 27 was cited.
 
@@ -283,7 +283,7 @@ Docs (https://docs.x.ai/developers/tools/x-search), still worded this way on 202
 
 What I saw with grok-4.7 on POST https://api.x.ai/v1/responses. 14 backfill scans, as-of dates 2026-11-09 through 2026-11-26. Each call sent only the x_search tool, from_date = as-of minus 7 days, to_date = as-of minus 1 day, max_turns 3, web search off. Post times are decoded from the id: (id >> 22) + 1288834974657 milliseconds.
 
-Of 922 distinct posts in the citation URLs, 531 were written on or after 00:00 UTC on to_date. That was true in all 14 scans. None were written before from_date 00:00 UTC. In 13 of the 14 scans the newest post was between 23:00 and 23:59 US Eastern on to_date, which fits a filter that treats to_date as inclusive and counts the day in US Eastern time, not as an exclusive UTC midnight. In the scan with to_date 2026-11-11, 27 posts were written after 2026-11-12 00:00 US Eastern (up to 07:50 UTC). The response does not say which internal function returned each URL, so those 27 could be thread fetches. The posts that land on to_date itself, in every scan, and stop just before midnight Eastern, are harder to explain that way.
+Of 922 posts in the citation URLs, counted once inside each scan and then summed across the 14 scans (796 different post ids; 126 show up in more than one scan), 531 were written on or after 00:00 UTC on to_date. That is 57.6% of the per-scan total, and it was true in all 14 scans. None were written before from_date 00:00 UTC. In 13 of the 14 scans the newest post was between 23:00 and 23:59 US Eastern on to_date, which fits a filter that treats to_date as inclusive and counts the day in US Eastern time, not as an exclusive UTC midnight. In the scan with to_date 2026-11-11, 27 posts were written after 2026-11-12 00:00 US Eastern (up to 07:50 UTC). The response does not say which internal function returned each URL, so those 27 could be thread fetches. The posts that land on to_date itself, in every scan, and stop just before midnight Eastern, are harder to explain that way.
 
 I have not re-run a live call for this note. The counts are re-derived from saved responses. A one-day repro that reads XAI_API_KEY from the environment is at scripts/repro_x_search_date_filter.py in https://github.com/thinkhalo/grok-catalyst-lab (also pasted in docs/x-search-date-filter-bug.md). It does not hardcode a key.
 
