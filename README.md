@@ -27,10 +27,10 @@ cp .env.example .env
 
 Open `.env` and set `XAI_API_KEY` to your xAI key. The other lines can stay as they are.
 
-One live scan of the demo watchlist (AAPL, MSFT, NVDA, BTC-USD, ETH-USD). This calls the API and spends credits:
+One live scan of the demo watchlist (AAPL, MSFT, NVDA, BTC-USD, ETH-USD). This calls the API and spends credits. The `--db` flag writes the scan into `data/calls.db`, which is the log the scorecard script reads:
 
 ```bash
-python -m grok_catalyst_lab radar scan
+python -m grok_catalyst_lab radar scan --db data/calls.db
 ```
 
 The published scorecard is [here](https://thinkhalo.github.io/grok-catalyst-lab/). To rebuild the page from the log you just wrote:
