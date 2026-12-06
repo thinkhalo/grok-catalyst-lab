@@ -13,5 +13,12 @@ START="$(python -c 'from datetime import date, timedelta; print((date.today() - 
 END="$(python -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).date().isoformat())')"
 python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start "$START" --end "$END" --verify-posts
 
+BUILD_ARGS=()
+if [ -f data/build.db ]; then
+  # Grok Build calls are scored on their own and shown as a separate row.
+  python -m grok_catalyst_lab lab score --db data/build.db --source yfinance --start "$START" --end "$END" --verify-posts
+  BUILD_ARGS=(--build-db data/build.db)
+fi
+
 mkdir -p docs
-python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db "$FIXTURE_DB" --html --out docs/index.html
+python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db "$FIXTURE_DB" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} --html --out docs/index.html

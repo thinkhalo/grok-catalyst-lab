@@ -21,6 +21,7 @@ class LiveMeta:
     backfill_scans: int = 0
     daily_scans: int = 0
     rerun_scans: int = 0
+    build_scans: int = 0
     backfill_first: str | None = None
     backfill_last: str | None = None
     daily_first: str | None = None
@@ -203,7 +204,12 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
             [
                 _mode_row("Backfill (X search only)", meta.by_mode.get("backfill")),
                 _mode_row("Daily (X search and web search)", meta.by_mode.get("daily")),
-            ],
+            ]
+            + (
+                [_mode_row("Grok Build agent (saved X posts, not in the totals above)", meta.by_mode["grok_build"])]
+                if "grok_build" in meta.by_mode
+                else []
+            ),
         )
     )
 

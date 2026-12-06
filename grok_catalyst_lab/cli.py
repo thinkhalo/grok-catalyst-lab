@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -15,9 +16,11 @@ from grok_catalyst_lab.advisor import (
     ShadowComparison,
 )
 from grok_catalyst_lab.baseline import BaselineAdvisor
+from grok_catalyst_lab.build_mode import MODE, load_inputs, render_prompt, scan_from_calls, validate
 from grok_catalyst_lab.grounding import Finding, check_all, load_corpus
 from grok_catalyst_lab.lookahead import audit_signal
-from grok_catalyst_lab.models import Outcome
+from grok_catalyst_lab.models import IdeaBatch, Outcome
+from grok_catalyst_lab.schema import schema_for
 from grok_catalyst_lab.parsing import public_error
 from grok_catalyst_lab.paper import PriceBook, evaluate_all
 from grok_catalyst_lab.posts import FetchError, PostFetcher, check_live_signal
@@ -41,6 +44,7 @@ DEFAULT_DB = Path(".lab/calls.db")
 DEFAULT_PRICES = PACKAGE_FIXTURES / "prices.json"
 DEFAULT_CORPUS = PACKAGE_FIXTURES / "citation_corpus.json"
 DEFAULT_WATCHLIST = PACKAGE_FIXTURES / "watchlist.json"
+DEFAULT_BUILD_DB = Path("data/build.db")
 DEFAULT_RECORDING = PACKAGE_FIXTURES / "recorded_scan.json"
 
 
@@ -63,6 +67,29 @@ def main(argv: list[str] | None = None) -> int:
     scan.add_argument("--async", dest="async_mode", action="store_true", help="Run shadows off the primary path.")
     scan.add_argument("--db", type=Path, default=DEFAULT_DB)
     scan.set_defaults(func=_scan)
+
+    build = radar_sub.add_parser(
+        "build",
+        help="Log calls a Grok Build agent wrote from a saved inputs file (mode grok_build).",
+    )
+    build.add_argument("--inputs", type=Path, required=True, help="Inputs file, e.g. data/build_inputs/2026-11-27.json.")
+    build.add_argument("--calls", type=Path, default=None, help="Calls file. Default data/build_calls/<as_of>.json.")
+    build.add_argument("--db", type=Path, default=DEFAULT_BUILD_DB)
+    build.add_argument("--agent-model", default="grok-build", help="Label stored as the model for these calls.")
+    build.add_argument("--dry-run", action="store_true", help="Check the calls file and log nothing.")
+    build.add_argument(
+        "--allow-ungrounded",
+        action="store_true",
+        help="Log the calls even if an excerpt or a percent figure is not in the cited post. Scoring still reports it.",
+    )
+    build.add_argument(
+        "--skip-if-logged",
+        action="store_true",
+        help="Exit 0 without changes when this day is already in the db. For CI.",
+    )
+    build.add_argument("--print-prompt", action="store_true", help="Print the prompt for the agent and exit.")
+    build.add_argument("--print-schema", action="store_true", help="Print the calls JSON schema and exit.")
+    build.set_defaults(func=_build)
 
     backfill = radar_sub.add_parser(
         "backfill",
@@ -112,6 +139,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="With --html: build the site page, live calls from --db and the fixture section from this scored db.",
+    )
+    report.add_argument(
+        "--build-db",
+        type=Path,
+        default=None,
+        help="With --fixture-db: a scored db of Grok Build calls, shown as its own row and never mixed into the live totals.",
     )
     report.set_defaults(func=_report)
 
@@ -165,6 +198,48 @@ def _spread(items: list[str], count: int) -> list[str]:
         return items
     step = (len(items) - 1) / (count - 1) if count > 1 else 0
     return [items[round(index * step)] for index in range(count)]
+
+
+def _build(args: argparse.Namespace) -> int:
+    inputs = load_inputs(args.inputs)
+    as_of = str(inputs["as_of"])
+    calls_path = args.calls or Path("data/build_calls") / f"{as_of}.json"
+    if args.print_schema:
+        print(json.dumps(schema_for(IdeaBatch), indent=2))
+        return 0
+    if args.print_prompt:
+        print(render_prompt(inputs, str(args.inputs), str(calls_path)))
+        return 0
+    if not calls_path.exists():
+        raise RuntimeError(f"no calls file at {calls_path}. The Grok Build agent writes it, see docs/GROK_BUILD_MODE.md")
+    scan = scan_from_calls(inputs, calls_path.read_text(encoding="utf-8"), args.agent_model)
+    errors, problems = validate(inputs, scan)
+    for line in errors:
+        print(f"error: {line}")
+    for line in problems:
+        print(f"grounding: {line}")
+    if errors:
+        return 1
+    if problems and not args.allow_ungrounded:
+        print("not logged: fix the calls above, or pass --allow-ungrounded to log them anyway")
+        return 1
+    if args.dry_run:
+        print(f"ok: {len(scan.ideas)} call(s) for {as_of} pass the checks (dry run, nothing logged)")
+        return 0
+    store = LabStore(args.db)
+    try:
+        if store.has_scan(MODE, as_of):
+            if args.skip_if_logged:
+                print(f"{MODE} calls for {as_of} are already logged, skipped")
+                return 0
+            raise RuntimeError(f"{MODE} calls for {as_of} are already in {args.db}")
+        ids = store.add_scan(scan)
+        store.add_scan_log(scan, len(ids))
+    finally:
+        store.close()
+    summary = " ".join(f"{idea.ticker}:{idea.direction}" for idea in scan.ideas)
+    print(f"logged {len(ids)} call(s) to {args.db} [{MODE}, {scan.model}, as of {as_of}] {summary}")
+    return 0
 
 
 def _backfill(args: argparse.Namespace) -> int:
@@ -337,6 +412,14 @@ def _report(args: argparse.Namespace) -> int:
                 raise RuntimeError("--fixture-db is only for the HTML site page (add --html)")
             live = _live_card(store)
             meta = _live_meta(store)
+            if args.build_db is not None and args.build_db.exists():
+                build_store = LabStore(args.build_db)
+                try:
+                    if build_store.signals():
+                        meta.by_mode["grok_build"] = _card_for(build_store, {MODE})
+                        meta.build_scans = len(build_store.scans())
+                finally:
+                    build_store.close()
             fixture_store = LabStore(args.fixture_db)
             try:
                 if not fixture_store.outcomes():

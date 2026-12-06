@@ -180,7 +180,7 @@ Both end by running `scripts/score_live.sh`, which scores `data/calls.db` with y
 
 The first daily run was Dec 5, 2026, with five calls that are still pending. Swing calls are entered at the first close after the as-of date and scored three closes after that entry, so a call needs four closes in total. Until then the scorecard shows "pending, scored after 3 closes" with the date it should score, rather than a blank.
 
-Commands for the same flow:
+Commands for the same flow (the Grok Build path is `radar build`, see above):
 
 ```bash
 python -m grok_catalyst_lab radar backfill --from 2026-11-09 --to 2026-12-01
@@ -188,6 +188,17 @@ python -m grok_catalyst_lab radar backfill --rerun --from 2026-11-09 --to 2026-1
 python -m grok_catalyst_lab lab score --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
 python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.db --html --out docs/index.html
 ```
+
+## Grok Build mode
+
+The xAI API needs credits for every scan, and the account ran out partway through the backfill. Grok also ships its own agent platform, Grok Build, that comes with my plan. So I added a second way in: a Grok Build agent reads a saved file of X posts, writes the calls, and the lab checks them the same way it checks the API's.
+
+- `data/build_inputs/2026-11-27.json` has 224 X posts for the five watchlist symbols, all written before 2026-11-27 00:00 US Eastern (the same cutoff the API backfill uses). They were pulled with a read-only X full-archive search, and each post was checked against the cutoff by its timestamp and by the time encoded in its post ID.
+- The agent writes `data/build_calls/2026-11-27.json` in the same call schema the live radar returns. `radar build` validates it: one call per symbol, every citation is one of the supplied posts, every excerpt is word for word from that post, every percent figure in a thesis is in a cited post.
+- Calls are logged as mode `grok_build`, scored and quote-checked like everything else, and shown as their own row on the scorecard, outside the live totals.
+- No agent has written calls yet, so that row is empty. I am not writing calls by hand to fill it.
+
+This is one day and five calls, which is a demonstration of the path, not a result. The steps, rules and checks are in [docs/GROK_BUILD_MODE.md](docs/GROK_BUILD_MODE.md). The workflow is `.github/workflows/score.yml`, which needs no xAI key.
 
 ## Architecture
 

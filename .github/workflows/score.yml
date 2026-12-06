@@ -1,0 +1,60 @@
+name: score
+
+# Logs any Grok Build calls files that are not in data/build.db yet, scores everything against public
+# closes, and republishes the scorecard. It needs no xAI key and makes no xAI calls.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/build_calls/*.json"
+      - "data/build_inputs/*.json"
+
+concurrency:
+  group: radar-db
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt yfinance
+
+      - name: Log Grok Build calls that are not logged yet
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for calls in data/build_calls/*.json; do
+            day="$(basename "$calls")"
+            python -m grok_catalyst_lab radar build --inputs "data/build_inputs/$day" --calls "$calls" --db data/build.db --skip-if-logged
+          done
+
+      - name: Score and rebuild the scorecard
+        run: bash scripts/score_live.sh
+
+      - name: Publish updated scorecard
+        run: |
+          set -euo pipefail
+          git config user.name "thinkhalo"
+          git config user.email "179855801+thinkhalo@users.noreply.github.com"
+          git add docs/index.html data/calls.db
+          if [ -f data/build.db ]; then git add data/build.db; fi
+          if git diff --cached --quiet; then
+            echo "No scorecard changes to publish."
+            exit 0
+          fi
+          git commit -m "Update scorecard"
+          git pull --rebase origin main
+          git push origin HEAD:main
