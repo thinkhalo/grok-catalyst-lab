@@ -19,9 +19,52 @@ I run a personal trading system and I'm adding Grok to it as a shadow model next
 
 Live X search is the point. Catalysts show up on X first. The radar asks Grok to find those posts and turn them into trade ideas with citations. The lab then measures two things I care about: how early the idea would have been useful, and how often Grok invents a source or puts a number in the thesis that the cited post never said.
 
+## Live results
+
+These are real `grok-4.7` calls on the public demo watchlist (AAPL, MSFT, NVDA, BTC-USD, ETH-USD), scored against yfinance closes. The numbers are small and not good. I am leaving them as they are.
+
+| Metric | Live result |
+| --- | --- |
+| Calls logged | 75 (70 backfill, 5 daily) |
+| Abstains (flat) | 40 |
+| Scored directional calls | 31 |
+| Pending | 4, scored after 3 closes (about 2026-12-10) |
+| Hit rate | 35.48% (11 of 31, 95% interval 21.12% to 53.05%) |
+| Average call return | -0.68% |
+| Average SPY return, same windows | 0.99% |
+| Average excess return | -1.67% |
+| Brier score | 0.236 |
+| Excerpts found in the real post text | 116 of 140 (82.86%) |
+| Percent figures in a thesis not found in a cited post | 8 |
+| Cited posts dated after their cutoff | 0 of 138 |
+| xAI spend, 14 backfill scans | $9.42 |
+
+What I read from it:
+
+- On 31 calls the hit rate is below a coin flip and the average call lost to SPY. The interval is wide enough that this is not proof Grok is bad here, and not proof it is good.
+- The calls are not independent. Each swing call is held three closes, so calls on neighboring days overlap, and 11 of the 31 are NVDA.
+- By ticker: NVDA 7 hits of 11, MSFT 2 of 6, BTC-USD 2 of 4, AAPL 0 of 4, ETH-USD 0 of 6.
+- Grok went flat on 40 of 75 calls. It said "no trade" more often than it picked a side.
+- About one in six quotes in a thesis does not appear in the cited post, and 8 theses state a percent that no cited post contains. That is the failure the lab was built to catch, and on real calls it shows up.
+- Backfill covers 2026-11-09 to 2026-11-26, 14 of the 17 weekdays I planned. The xAI account hit its credit or spending limit partway through, so 2026-11-27, 11-30 and 12-01 were not scanned. The backfill workflow skips dates already logged, so rerunning it fills them in.
+
+### How the backfill avoided lookahead
+
+Each backfill scan ran with its own as-of date:
+
+1. X search was limited with `from_date` and `to_date` to the seven days before the as-of date. I end the window the day before, because in my tests `to_date` was inclusive and counted days in US Eastern time, which does not match the docs.
+2. Web search was turned off for backfill, because it has no date filter. The daily scan still uses both X and web search, so the daily row is a different setup and the scorecard keeps the two rows apart.
+3. The prompt states the as-of date and says to use only information before it, and not to open threads or replies, which can be dated later.
+4. After the fact, every cited post is dated from its X post ID (the ID encodes the post time) and compared with the cutoff. 138 of 138 cited posts were before it. The search tool itself returned 27 of 935 posts dated after the cutoff, so the date filter alone was not clean. None of those were cited, and a call that cited one would be excluded from scoring.
+5. What I cannot control: the model's own memory. Grok may know what happened after an as-of date. Nothing in the API stops that, so treat the backfill as strict about the data it was handed, not as a guarantee about what the model knew.
+
+### How the quote check works on live calls
+
+The xAI API returns the URLs of the posts it read, not their text. When a call is scored with `--verify-posts`, the text of each cited post is fetched from X's public embed endpoint, and the model's excerpt must appear in it, ignoring punctuation, spacing and emoji. Post text is held in memory and not stored in this repository, only the result. A quote that skips a sentence without marking it counts as a failure, so the 82.86% is a strict number.
+
 ## Results on the sample data
 
-These figures come from invented fixture data, not a live book. The 50% citation support rate is seeded on purpose: the sample includes a missing source, a misquote, and an 80% figure that is not in the cited post, so the grounding checks have something to catch.
+These figures come from invented fixture data, not a live book and not Grok. The 50% citation support rate is seeded on purpose: the sample includes a missing source, a misquote, and an 80% figure that is not in the cited post, so the grounding checks have something to catch.
 
 The bundled sample was logged twice so the consistency section has a rerun to compare. Rates match a single pass; counts are doubled.
 
@@ -125,9 +168,22 @@ Live scans call the xAI Responses API (`POST https://api.x.ai/v1/responses`) wit
 
 ## Live Grok runs
 
-A weekday scan of the public demo watchlist (`AAPL`, `MSFT`, `NVDA`, `BTC-USD`, `ETH-USD`) is live. It runs on GitHub Actions, scores the log against public prices, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). See the [latest runs](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/daily-radar.yml).
+Two workflows run on GitHub Actions with the `XAI_API_KEY` repo secret, which is never printed:
 
-The first live run was Dec 5, 2026: five `grok-4.7` calls on AAPL, MSFT, NVDA, BTC-USD, and ETH-USD. Swing calls need three later closes before they are scored, so hit rate and return will fill in over the next few weekday runs.
+- `daily-radar.yml` scans the public demo watchlist every weekday, scores the log, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). See the [latest runs](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/daily-radar.yml).
+- `backfill.yml` is a manual run (`workflow_dispatch`) that scans past weekdays with a strict as-of date, so the scorecard has real scored calls instead of waiting weeks. It skips dates already logged. Details on lookahead are under [Live results](#live-results).
+
+Both end by running `scripts/score_live.sh`, which scores `data/calls.db` with yfinance, checks the cited posts, and writes `docs/index.html`. It also builds the invented fixture database so the page shows the fixture section next to the live one.
+
+The first daily run was Dec 5, 2026, with five calls that are still pending. Swing calls are entered at the first close after the as-of date and scored three closes after that entry, so a call needs four closes in total. Until then the scorecard shows "pending, scored after 3 closes" with the date it should score, rather than a blank.
+
+Commands for the same flow:
+
+```bash
+python -m grok_catalyst_lab radar backfill --from 2026-11-09 --to 2026-12-01
+python -m grok_catalyst_lab lab score --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
+python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.db --html --out docs/index.html
+```
 
 ## Architecture
 
@@ -195,7 +251,7 @@ With more Grok access I would:
 - Use the calibration scores to size positions: shrink or skip calls in a confidence range that does not actually win at that rate.
 - Publish an open eval set of X-sourced catalysts that other people can benchmark against.
 
-Also on the list: stricter quote checks than a substring, saving the posts the search tool actually returned so a live scan can be quote-checked without a hand-built corpus, a review queue for ideas below a grounding bar, slippage and a cost assumption on the paper fill, and a calibration chart next to the table.
+Also on the list: a review queue for ideas below a grounding bar, slippage and a cost assumption on the paper fill, and a calibration chart next to the table.
 
 ## License
 

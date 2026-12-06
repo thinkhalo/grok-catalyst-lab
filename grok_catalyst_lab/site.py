@@ -162,7 +162,11 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     pending_line = f"{card.n_pending}"
     if card.n_pending and card.pending:
         last = max((row.score_after or "" for row in card.pending), default="")
-        pending_line += f" (score between about {card.pending[0].score_after} and {last})"
+        first = min((row.score_after or "" for row in card.pending), default="")
+        if first == last:
+            pending_line += f" (score about {last})"
+        else:
+            pending_line += f" (score between about {first} and {last})"
     parts.append(
         _list(
             [
