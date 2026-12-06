@@ -12,30 +12,46 @@ concurrency:
 
 jobs:
   radar:
-    if: ${{ secrets.XAI_API_KEY != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
+    env:
+      XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
     steps:
+      - name: Skip when no API key is configured
+        if: env.XAI_API_KEY == ''
+        run: echo "No XAI_API_KEY secret is set. Skipping the live scan."
+
       - uses: actions/checkout@v4
+        if: env.XAI_API_KEY != ''
+
       - uses: actions/setup-python@v5
+        if: env.XAI_API_KEY != ''
         with:
           python-version: "3.12"
+
       - name: Install dependencies
+        if: env.XAI_API_KEY != ''
         run: pip install -r requirements.txt yfinance
+
       - name: Live scan, score, and write the scorecard
-        env:
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        if: env.XAI_API_KEY != ''
         run: |
           set -euo pipefail
+          if [ -z "${XAI_API_KEY:-}" ]; then
+            echo "No XAI_API_KEY secret is set. Skipping the live scan."
+            exit 0
+          fi
           mkdir -p data docs
           START="$(python -c 'from datetime import date, timedelta; print((date.today() - timedelta(days=180)).isoformat())')"
           END="$(python -c 'from datetime import date, timedelta; print((date.today() + timedelta(days=2)).isoformat())')"
           python -m grok_catalyst_lab radar scan --db data/calls.db
           python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start "$START" --end "$END"
           python -m grok_catalyst_lab lab report --db data/calls.db --html --out docs/index.html
+
       - name: Publish updated scorecard
+        if: env.XAI_API_KEY != ''
         run: |
           set -euo pipefail
           git config user.name "thinkhalo"
