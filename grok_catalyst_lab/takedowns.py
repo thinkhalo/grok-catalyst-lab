@@ -42,6 +42,35 @@ def _redact_citation(item: dict, dropped: set[int]) -> bool:
     return True
 
 
+def _excerpt_variants(excerpt: str) -> list[str]:
+    text = excerpt.strip()
+    if not text or text == DROPPED:
+        return []
+    variants = [text]
+    stripped = text.rstrip(".!?")
+    if stripped and stripped != text:
+        variants.append(stripped)
+    return variants
+
+
+def _scrub_text(text: str, excerpts: list[str]) -> str:
+    rewritten = text
+    for excerpt in excerpts:
+        for variant in _excerpt_variants(excerpt):
+            rewritten = rewritten.replace(variant, DROPPED)
+    return rewritten
+
+
+def _scrub_payload_text(payload: object, excerpts: list[str]) -> object:
+    if isinstance(payload, dict):
+        return {key: _scrub_payload_text(value, excerpts) for key, value in payload.items()}
+    if isinstance(payload, list):
+        return [_scrub_payload_text(item, excerpts) for item in payload]
+    if isinstance(payload, str):
+        return _scrub_text(payload, excerpts)
+    return payload
+
+
 def _redact_payload(payload: object, dropped: set[int]) -> int:
     rewritten = 0
     if isinstance(payload, dict):
@@ -62,10 +91,20 @@ def apply_takedowns_to_store(store: LabStore, dropped: set[int] | None = None) -
         return 0
     rewritten = 0
     rows = store._conn.execute(
-        "SELECT id, citations_json, tool_citation_urls_json, raw_json FROM signals"
+        "SELECT id, thesis, catalysts_json, citations_json, tool_citation_urls_json, raw_json FROM signals"
     ).fetchall()
+    dropped_excerpts: list[str] = []
+    parsed_rows = []
     for row in rows:
         citations = json.loads(row["citations_json"])
+        for item in citations:
+            locator = str(item.get("locator") or "")
+            if _dropped(locator, ids) or _dropped(str(item.get("source_id") or ""), ids):
+                excerpt = str(item.get("excerpt") or "")
+                if excerpt and excerpt != DROPPED:
+                    dropped_excerpts.append(excerpt)
+        parsed_rows.append((row, citations))
+    for row, citations in parsed_rows:
         changed = False
         for item in citations:
             locator = str(item.get("locator") or "")
@@ -84,14 +123,28 @@ def apply_takedowns_to_store(store: LabStore, dropped: set[int] | None = None) -
         raw_rewritten = _redact_payload(raw, ids)
         if raw_rewritten:
             changed = True
+        thesis = str(row["thesis"])
+        catalysts = json.loads(row["catalysts_json"])
+        scrubbed_thesis = _scrub_text(thesis, dropped_excerpts)
+        scrubbed_catalysts = _scrub_payload_text(catalysts, dropped_excerpts)
+        scrubbed_raw = _scrub_payload_text(raw, dropped_excerpts)
+        if scrubbed_thesis != thesis or scrubbed_catalysts != catalysts or scrubbed_raw != raw:
+            changed = True
         if changed:
             store._conn.execute(
                 """
                 UPDATE signals
-                SET citations_json = ?, tool_citation_urls_json = ?, raw_json = ?
+                SET thesis = ?, catalysts_json = ?, citations_json = ?, tool_citation_urls_json = ?, raw_json = ?
                 WHERE id = ?
                 """,
-                (json.dumps(citations), json.dumps(urls), json.dumps(raw), int(row["id"])),
+                (
+                    scrubbed_thesis,
+                    json.dumps(scrubbed_catalysts),
+                    json.dumps(citations),
+                    json.dumps(urls),
+                    json.dumps(scrubbed_raw),
+                    int(row["id"]),
+                ),
             )
     store._conn.commit()
     return rewritten
@@ -156,14 +209,21 @@ def apply_takedowns_to_build_calls(directory: Path, dropped: set[int] | None = N
     for path in sorted(directory.glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         changed = False
+        dropped_excerpts: list[str] = []
         for idea in payload.get("ideas") or []:
             for citation in idea.get("citations") or []:
                 locator = str(citation.get("locator") or "")
                 if _dropped(locator, ids):
+                    excerpt = str(citation.get("excerpt") or "")
+                    if excerpt and excerpt != DROPPED:
+                        dropped_excerpts.append(excerpt)
                     citation["locator"] = DROPPED
                     citation["excerpt"] = DROPPED
                     changed = True
                     rewritten += 1
+        if dropped_excerpts:
+            payload = _scrub_payload_text(payload, dropped_excerpts)
+            changed = True
         if changed:
             path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return rewritten

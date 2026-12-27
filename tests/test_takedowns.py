@@ -65,6 +65,23 @@ def test_store_redaction_drops_post_id_and_excerpt(tmp_path):
     assert urls == []
 
 
+def test_store_redaction_drops_excerpt_from_thesis_and_raw_batch(tmp_path):
+    db = tmp_path / "calls.db"
+    store = LabStore(db)
+    store.add_scan(scan_live(XaiClient("local-test-key", client=_SDK()), ["NVDA"], as_of="2026-11-20", strict_asof=True))
+    store._conn.execute(
+        "UPDATE signals SET thesis = ? WHERE id = 1",
+        ("Another post reported that APPLE $AAPL JUST REPORTED EARNINGS this week.",),
+    )
+    store._conn.commit()
+    apply_takedowns_to_store(store, {DROPPED_POST})
+    row = store._conn.execute("SELECT thesis, raw_json FROM signals WHERE id = 1").fetchone()
+    store.close()
+    assert "APPLE $AAPL JUST REPORTED EARNINGS" not in row["thesis"]
+    assert "[dropped]" in row["thesis"]
+    assert "APPLE $AAPL JUST REPORTED EARNINGS" not in row["raw_json"]
+
+
 def test_eval_redaction_drops_published_excerpt(tmp_path):
     path = tmp_path / "grounding.json"
     path.write_text(
