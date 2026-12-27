@@ -5,4 +5,4 @@ structured trade ideas, an optional shadow comparison, and a local quality lab.
 It does not place orders and it does not read an account.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
