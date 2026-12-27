@@ -52,7 +52,7 @@ What I read from it:
 - Grok went flat on 40 of 75 calls. It said "no trade" more often than it picked a side.
 - About one in six quotes in a thesis does not appear in the cited post, and 8 theses state a percent that no cited post contains. That is the failure the lab was built to catch, and on real calls it shows up.
 - Backfill covers 2026-11-09 to 2026-11-26, 14 of the planned weekdays. The next three scans (2026-11-27, 11-30 and 12-01) failed with HTTP 403 and the message "your team has either used all available credits or reached its monthly spending limit". That is the xAI account, not the code, so retrying cannot fix it. The backfill now recognizes that error, stops straight away with a clear message, and keeps every day already saved. Other errors (timeouts, 429, 5xx) are retried with waits of 20, 60 and 120 seconds, and a day that still fails does not stop the others. Dates already logged are skipped, so rerunning the workflow after the account is topped up fills in the gap.
-- Rerun consistency is not measured. API reruns need xAI credits, and Grok Build daily automation is not switched on. The sample plan is in [docs/RERUN_CONSISTENCY.md](docs/RERUN_CONSISTENCY.md). Consistency is an eval metric, not trading reliability and not a reason to size a position.
+- Rerun consistency is not measured. API reruns need xAI credits, and Grok Build daily automation is not switched on. A partial rerun sample is not published as a consistency rate. The sample plan is in [docs/RERUN_CONSISTENCY.md](docs/RERUN_CONSISTENCY.md). Consistency is an eval metric, not trading reliability and not a reason to size a position.
 
 ### How the backfill avoided lookahead
 

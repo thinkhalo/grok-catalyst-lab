@@ -39,43 +39,101 @@ def _signal(ticker: str, direction: str, signal_id: int = 1) -> StoredSignal:
 
 
 def test_flat_call_abstains_and_stays_out_of_hit_rate(tmp_path):
-    store = LabStore(tmp_path / "calls.db")
-    store.add_scan(scan_fixture())
-    signals = store.signals()
-    flat = next(item for item in signals if item.direction == "flat") if any(
-        item.direction == "flat" for item in signals
-    ) else None
-    book = PriceBook.from_json(PACKAGE_FIXTURES / "prices.json")
-    if flat is None:
-        flat = _signal("ACME", "flat")
-        outcome = evaluate(flat, book)
-    else:
-        outcome = evaluate(flat, book)
-    assert outcome.status == "abstain"
-    card = build_scorecard(
-        [_signal("ACME", "long", 1), _signal("BOLT", "flat", 2)],
-        [
+    db = tmp_path / "calls.db"
+    prices = tmp_path / "prices.json"
+    dates = [f"2026-11-{day:02d}" for day in range(21, 31)]
+    prices.write_text(
+        json.dumps(
             {
-                "signal_id": 1,
-                "status": "scored",
-                "asset_return": 0.1,
-                "benchmark_return": 0.03,
-                "excess_return": 0.07,
-                "hit": 1,
-                "entry_date": "2026-11-21",
-                "exit_date": "2026-11-26",
-            },
-            {"signal_id": 2, "status": "abstain"},
-        ],
-        [],
-        [],
+                "benchmark": "SPY",
+                "series": {
+                    "NVDA": [{"date": day, "close": 100.0 + i} for i, day in enumerate(dates)],
+                    "AAPL": [{"date": day, "close": 50.0} for day in dates],
+                    "SPY": [{"date": day, "close": 100.0} for day in dates],
+                },
+            }
+        ),
+        encoding="utf-8",
     )
+
+    class _SDK:
+        def __init__(self):
+            self.responses = self
+
+        def create(self, **kwargs):
+            from types import SimpleNamespace
+
+            ideas = [
+                {
+                    "ticker": "NVDA",
+                    "direction": "long",
+                    "thesis": "Cited demand.",
+                    "sentiment": 0.4,
+                    "confidence": 0.6,
+                    "horizon": "swing",
+                    "catalysts": [{"category": "other", "summary": "demand", "citation_ids": ["1"]}],
+                    "citations": [
+                        {
+                            "source_id": "1",
+                            "kind": "x_post",
+                            "locator": "2123622979850375275",
+                            "excerpt": "demand is up",
+                        }
+                    ],
+                },
+                {
+                    "ticker": "AAPL",
+                    "direction": "flat",
+                    "thesis": "No cited catalyst.",
+                    "sentiment": 0,
+                    "confidence": 0.9,
+                    "horizon": "swing",
+                    "catalysts": [{"category": "hype", "summary": "none supported", "citation_ids": []}],
+                    "citations": [
+                        {
+                            "source_id": "s",
+                            "kind": "web",
+                            "locator": "https://example.test/a",
+                            "excerpt": "No cited catalyst.",
+                        }
+                    ],
+                },
+            ]
+            return SimpleNamespace(
+                output_text=json.dumps({"ideas": ideas}),
+                citations=["https://x.com/i/status/2123622979850375275"],
+                usage=None,
+            )
+
+    from grok_catalyst_lab.radar import scan_live
+    from grok_catalyst_lab.xai_client import XaiClient
+
+    store = LabStore(db)
+    store.add_scan(scan_live(XaiClient("local-test-key", client=_SDK()), ["NVDA", "AAPL"], as_of="2026-11-20", strict_asof=True))
+    store.close()
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices)]) == 0
+
+    store = LabStore(db)
+    try:
+        signals = {item.ticker: item for item in store.signals()}
+        outcomes = {int(row["signal_id"]): row for row in store.outcomes()}
+        flat = outcomes[signals["AAPL"].id]
+        long = outcomes[signals["NVDA"].id]
+        assert flat["status"] == "abstain"
+        assert flat["hit"] is None
+        assert flat["asset_return"] is None
+        assert long["status"] == "scored"
+        assert long["hit"] == 1
+        card = build_scorecard(store.signals(), store.outcomes(), [], [])
+    finally:
+        store.close()
     assert card.n_abstain == 1
     assert card.n_scored == 1
     assert card.hit_rate == 1.0
-    assert card.avg_return == pytest.approx(0.1)
-    assert card.brier is not None
-    store.close()
+    assert card.avg_return == pytest.approx(0.03)
+    assert card.brier == pytest.approx(0.16)
+    # A flat scored as a miss at confidence 0.9 would pull Brier to 0.485.
+    assert card.brier != pytest.approx(0.485)
 
 
 def test_long_and_short_paper_returns_use_opposite_signs():

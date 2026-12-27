@@ -320,10 +320,18 @@ def _backfill(args: argparse.Namespace) -> int:
     client = client_from_env()
     store = LabStore(args.db)
     mode = "rerun" if args.rerun else "backfill"
+    planned: list[str] = []
     if args.rerun:
         base, existing = store.scan_dates("backfill"), store.scan_dates("rerun")
         todo = _spread([day for day in dates if day in base and day not in existing], args.max_scans)
         skipped = sum(1 for day in dates if day not in todo)
+        previous = store.rerun_sample()
+        planned_set = set(existing) | set(todo)
+        if previous:
+            planned_set |= set(previous["planned_dates"])
+        planned = sorted(planned_set)
+        if planned:
+            store.save_rerun_sample(planned, "running")
     else:
         done_dates = store.scan_dates("backfill")
         todo = [day for day in dates if day not in done_dates]
@@ -371,7 +379,15 @@ def _backfill(args: argparse.Namespace) -> int:
                 f"{mode} {as_of}: logged {len(ids)} call(s) [{summary}] "
                 f"window {scan.search_from}..{scan.search_to} cost ${cost / 1e10:.3f}"
             )
+        if args.rerun and planned:
+            finished = store.scan_dates("rerun")
+            status = "complete" if failed == 0 and set(planned) <= finished else "incomplete"
+            store.save_rerun_sample(planned, status)
     finally:
+        if args.rerun and planned:
+            sample = store.rerun_sample()
+            if sample and sample["status"] == "running":
+                store.save_rerun_sample(planned, "incomplete")
         store.close()
     print(f"{mode} done: {done} scanned, {skipped} skipped, {failed} failed, spend ${spent / 1e10:.2f}")
     return 1 if failed else 0
@@ -461,7 +477,19 @@ def _live_card(store: LabStore):
     card = _card_for(store, {"live", "backfill"})
     reruns = [item for item in store.signals() if item.mode in {"backfill", "rerun"}]
     rate, groups = direction_consistency(reruns)
-    return replace(card, consistency=rate, repeated_groups=groups)
+    sample = store.rerun_sample()
+    rerun_dates = store.scan_dates("rerun")
+    planned = set(sample["planned_dates"]) if sample else set()
+    complete = bool(
+        sample
+        and sample["status"] == "complete"
+        and planned
+        and planned <= rerun_dates
+    )
+    if complete:
+        return replace(card, consistency=rate, repeated_groups=groups)
+    # A partial or unlabeled rerun mix is not a published consistency rate.
+    return replace(card, consistency=None, repeated_groups=0)
 
 
 def _card_for(store: LabStore, modes: set[str] | None):
@@ -521,10 +549,17 @@ def _live_meta(store: LabStore) -> LiveMeta:
     backfill = [row for row in scans if row["mode"] == "backfill"]
     daily = [row for row in scans if row["mode"] == "live"]
     models = sorted({row["model"] for row in scans})
+    sample = store.rerun_sample()
+    rerun_dates = store.scan_dates("rerun")
+    planned_dates = list(sample["planned_dates"]) if sample else []
     return LiveMeta(
         backfill_scans=len(backfill),
         daily_scans=len(daily),
         rerun_scans=sum(1 for row in scans if row["mode"] == "rerun"),
+        rerun_sample_status=sample["status"] if sample else None,
+        rerun_planned=len(planned_dates),
+        rerun_completed=len(set(planned_dates) & rerun_dates) if planned_dates else len(rerun_dates),
+        consistency_path=sample["path"] if sample else None,
         backfill_first=min((row["as_of"] for row in backfill), default=None),
         backfill_last=max((row["as_of"] for row in backfill), default=None),
         daily_first=min((row["as_of"] for row in daily), default=None),

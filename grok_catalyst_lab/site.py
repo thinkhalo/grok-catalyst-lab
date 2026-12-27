@@ -36,6 +36,10 @@ class LiveMeta:
     by_mode: dict[str, Scorecard] = field(default_factory=dict)
     last_collection_at: str | None = None
     last_score_at: str | None = None
+    rerun_sample_status: str | None = None
+    rerun_planned: int = 0
+    rerun_completed: int = 0
+    consistency_path: str | None = None
 
 
 def _esc(value: object) -> str:
@@ -48,6 +52,22 @@ def _pct(value: float) -> str:
 
 def _num(value: float) -> str:
     return f"{value:.3f}"
+
+
+def _consistency_text(card: Scorecard, meta: LiveMeta) -> str:
+    if card.consistency is not None:
+        path = meta.consistency_path or "live API rerun"
+        return (
+            f"{_pct(card.consistency)} across {card.repeated_groups} repeated ticker-days"
+            f" via {path}"
+        )
+    if meta.rerun_sample_status in {"running", "incomplete"} or meta.rerun_completed:
+        planned = meta.rerun_planned or meta.rerun_completed
+        return (
+            f"not measured: rerun sample incomplete ({meta.rerun_completed} of {planned} days). "
+            "A partial sample is not published as a consistency rate"
+        )
+    return "not measured: xAI credits blocked API reruns, and Grok Build daily automation is not switched on"
 
 
 def pending_text(card: Scorecard) -> str:
@@ -394,11 +414,7 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
             [
                 (
                     "Rerun consistency (same direction)",
-                    (
-                        f"{_pct(card.consistency)} across {card.repeated_groups} repeated ticker-days"
-                        if card.consistency is not None
-                        else "not measured: xAI credits blocked API reruns, and Grok Build daily automation is not switched on"
-                    ),
+                    _consistency_text(card, meta),
                 ),
                 ("Shadow confirm agreement", "not run on live scans: the review pass would need the same as-of limits as the scan"),
             ]
