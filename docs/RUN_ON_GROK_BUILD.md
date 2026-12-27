@@ -1,9 +1,10 @@
 # Running the daily radar on Grok Build automations
 
-Status on 2026-12-05: **not switched on yet.** The repo side is ready and tested. The daily scan
-still runs as the `daily-radar` GitHub Actions workflow on the xAI API, which is currently out of
-credits. This page is the setup for moving the daily calls onto Grok Build automations, so they run
-on the owner's Grok plan instead of API credits.
+Status on 2026-12-26: **not switched on yet.** The repo side is ready and tested. Keep this status
+until one scheduled run has opened a pull request that passed checks. The weekday xAI API scan
+(`daily-radar`) stays disabled because the xAI account is out of credits and the owner has not
+re-enabled it. Scoring does not need that workflow. This page is the setup for moving the daily
+calls onto Grok Build automations, so they run on the owner's Grok plan instead of API credits.
 
 ## How it fits together
 

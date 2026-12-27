@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grok-catalyst-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Standalone Grok catalyst radar and trade-call quality lab."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["openai>=1.66.0"]
+dependencies = ["openai==3.76.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0.0"]
-prices = ["yfinance>=0.2.40"]
+dev = ["pytest==9.2.0", "pytest-cov==7.0.0"]
+prices = ["yfinance==1.9.0"]
 
 [project.scripts]
 grok-catalyst = "grok_catalyst_lab.cli:main"
@@ -23,3 +23,8 @@ include = ["grok_catalyst_lab*"]
 
 [tool.setuptools.package-data]
 grok_catalyst_lab = ["fixtures/*.json"]
+
+[tool.pytest.ini_options]
+markers = [
+    "live: optional network checks for yfinance scoring and public oEmbed; skipped unless GCL_LIVE_CONTRACTS=1",
+]

@@ -12,7 +12,9 @@ same way it checks the API's. It is the same experiment on a different path into
 ## The inputs
 
 `data/build_inputs/2026-11-27.json` holds what a Grok scan would have been allowed to see for that
-as-of date.
+as-of date. That file is research input for offline citation checks. It is not a quote feed and it
+is not investment advice. A fork should delete the owner's live results, including these inputs, as
+described in the README.
 
 | Field | Meaning |
 | --- | --- |
@@ -62,7 +64,7 @@ The exact prompt wording comes from the repo: `python -m grok_catalyst_lab radar
 
 ## Steps for the agent
 
-1. Set up: `pip install -r requirements.txt pytest`.
+1. Set up: `pip install -r requirements.txt`.
 2. Read the prompt: `python -m grok_catalyst_lab radar build --inputs data/build_inputs/2026-11-27.json --print-prompt`.
 3. Read `data/build_inputs/2026-11-27.json` and write `data/build_calls/2026-11-27.json`.
 4. Check it without logging anything: `python -m grok_catalyst_lab radar build --inputs data/build_inputs/2026-11-27.json --dry-run`. Fix every `error:` and `grounding:` line and rerun until it prints `ok: 5 call(s)`.
@@ -81,7 +83,7 @@ To run the same thing by hand:
 
 ```bash
 python -m grok_catalyst_lab radar build --inputs data/build_inputs/2026-11-27.json
-pip install yfinance
+pip install -e ".[prices]"
 python -m grok_catalyst_lab lab score --db data/build.db --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
 ```
 

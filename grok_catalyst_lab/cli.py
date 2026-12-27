@@ -20,7 +20,8 @@ from grok_catalyst_lab.baseline import BaselineAdvisor
 from grok_catalyst_lab.build_mode import MODE, load_inputs, render_prompt, scan_from_calls, validate
 from grok_catalyst_lab.eval_grounding import grade, load_answers, load_posts, render_text
 from grok_catalyst_lab.grounding import Finding, check_all, load_corpus
-from grok_catalyst_lab.lookahead import audit_signal
+from grok_catalyst_lab.lookahead import audit_signal, post_id
+from grok_catalyst_lab.takedowns import apply_takedowns_to_store, load_takedown_ids
 from grok_catalyst_lab.models import IdeaBatch, Outcome
 from grok_catalyst_lab.schema import schema_for
 from grok_catalyst_lab.parsing import public_error
@@ -423,6 +424,7 @@ def _score(args: argparse.Namespace) -> int:
         findings = _grounding_findings(store, signals, corpus, args.verify_posts)
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
+        apply_takedowns_to_store(store, load_takedown_ids())
         card = build_scorecard(signals, store.outcomes(), findings, store.comparisons())
     finally:
         store.close()
@@ -479,6 +481,12 @@ def _report(args: argparse.Namespace) -> int:
                     if build_store.signals():
                         meta.by_mode["grok_build"] = _card_for(build_store, {MODE})
                         meta.build_scans = len(build_store.scans())
+                        build_collected = max((row["created_at"] for row in build_store.scans()), default=None)
+                        build_scored = max((row["scored_at"] for row in build_store.outcomes()), default=None)
+                        stamps = [item for item in (meta.last_collection_at, build_collected) if item]
+                        scores = [item for item in (meta.last_score_at, build_scored) if item]
+                        meta.last_collection_at = max(stamps) if stamps else None
+                        meta.last_score_at = max(scores) if scores else None
                 finally:
                     build_store.close()
             fixture_store = LabStore(args.fixture_db)
@@ -520,6 +528,8 @@ def _live_meta(store: LabStore) -> LiveMeta:
             "backfill": _card_for(store, {"backfill"}),
             "daily": _card_for(store, {"live"}),
         },
+        last_collection_at=max((row["created_at"] for row in scans), default=None),
+        last_score_at=max((row["scored_at"] for row in store.outcomes()), default=None),
     )
 
 
@@ -538,24 +548,33 @@ def _grounding_findings(store: LabStore, signals, corpus, verify_posts: bool) ->
     for row in _findings_for(store):
         stored.setdefault(row.signal_id, []).append(row)
     fetcher = PostFetcher()
+    dropped = load_takedown_ids()
+
+    def fetch(identifier: int) -> str | None:
+        if identifier in dropped:
+            return None
+        return fetcher.text(identifier)
+
     findings: list[Finding] = []
-    skipped = 0
     for signal in signals:
         if signal.mode == "fixture":
             findings.extend(check_all([signal], corpus))
             continue
         rows = stored.get(signal.id)
-        if rows and not any(row.status in _UNVERIFIED for row in rows):
+        cited_dropped = any(
+            citation.locator == "[dropped]"
+            or ((identifier := post_id(citation.locator)) is not None and identifier in dropped)
+            for citation in signal.citations
+        )
+        if rows and not cited_dropped and not any(row.status in _UNVERIFIED for row in rows):
             findings.extend(rows)
             continue
         try:
-            findings.extend(check_live_signal(signal, fetcher.text))
+            findings.extend(check_live_signal(signal, fetch))
         except FetchError as exc:
-            skipped += 1
-            print(f"verify: signal {signal.id} {signal.ticker} {signal.as_of} not checked this run ({exc})")
-            findings.extend(rows or [])
-    if skipped:
-        print(f"verify: {skipped} call(s) will be retried on the next scoring run")
+            raise FetchError(
+                f"quote-check failed for signal {signal.id} {signal.ticker} {signal.as_of}: {exc}"
+            ) from exc
     return findings
 
 

@@ -1,0 +1,51 @@
+name: score-weekday
+
+# Weekday score-only job. Closes pending calls against finished public bars and
+# republishes the scorecard. It needs no xAI key and makes no xAI calls.
+on:
+  schedule:
+    # Weekdays at 22:00 UTC, after the US cash close.
+    - cron: "0 22 * * 1-5"
+  workflow_dispatch:
+
+concurrency:
+  group: radar-db
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Score and rebuild the scorecard
+        run: bash scripts/score_live.sh
+
+      - name: Publish updated scorecard
+        run: |
+          set -euo pipefail
+          git config user.name "thinkhalo"
+          git config user.email "179855801+thinkhalo@users.noreply.github.com"
+          git add docs/index.html data/calls.db
+          if [ -f data/build.db ]; then git add data/build.db; fi
+          if [ -f data/eval/grounding_grok-4.7_backfill.json ]; then git add data/eval/grounding_grok-4.7_backfill.json; fi
+          git add data/build_inputs data/build_calls
+          if git diff --cached --quiet; then
+            echo "No scorecard changes to publish."
+            exit 0
+          fi
+          git commit -m "Update scorecard"
+          git pull --rebase origin main
+          git push origin HEAD:main

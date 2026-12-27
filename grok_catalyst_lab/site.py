@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import html
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 
+from grok_catalyst_lab.paper import NYSE_HOLIDAYS
 from grok_catalyst_lab.report import DISCLAIMER, REPO_URL
-from grok_catalyst_lab.scoring import Scorecard
+from grok_catalyst_lab.scoring import ClassSplit, Scorecard
 
 LIVE_WATCHLIST = "AAPL, MSFT, NVDA, BTC-USD and ETH-USD"
 MAX_PENDING_ROWS = 40
+STALE_AFTER_SESSIONS = 2
 
 
 @dataclass
@@ -30,6 +33,8 @@ class LiveMeta:
     posts_fetched: int = 0
     models: list[str] = field(default_factory=list)
     by_mode: dict[str, Scorecard] = field(default_factory=dict)
+    last_collection_at: str | None = None
+    last_score_at: str | None = None
 
 
 def _esc(value: object) -> str:
@@ -116,9 +121,100 @@ def _mode_row(label: str, card: Scorecard | None) -> list[object]:
     return [label, card.n_signals, card.n_scored, card.n_pending, hit, excess]
 
 
+def _parse_stamp(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    text = value.replace("Z", "+00:00")
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
+def _format_stamp(value: str | None) -> str:
+    stamp = _parse_stamp(value)
+    if stamp is None:
+        return "last scan time unknown"
+    return stamp.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _is_equity_session(day: date) -> bool:
+    return day.weekday() < 5 and day.isoformat() not in NYSE_HOLIDAYS
+
+
+def equity_sessions_after(start: date, end: date) -> int:
+    """Count US equity sessions strictly after ``start`` through ``end``."""
+    if end <= start:
+        return 0
+    count = 0
+    day = start + timedelta(days=1)
+    while day <= end:
+        if _is_equity_session(day):
+            count += 1
+        day += timedelta(days=1)
+    return count
+
+
+def scorecard_is_stale(meta: LiveMeta, today: date | None = None) -> bool:
+    stamp = _parse_stamp(meta.last_score_at)
+    if stamp is None:
+        return True
+    current = today or datetime.now(timezone.utc).date()
+    return equity_sessions_after(stamp.date(), current) > STALE_AFTER_SESSIONS
+
+
+def _stale_banner(meta: LiveMeta, today: date | None = None) -> str:
+    if not scorecard_is_stale(meta, today):
+        return ""
+    when = _format_stamp(meta.last_score_at)
+    return (
+        '<p class="stale">This published scorecard is stale. Pending rows or metrics may be out of date. '
+        f"Last successful score: {_esc(when)}. A stale banner means the published page is behind the scoring cadence. "
+        "Pending calls are unscored eval rows, not trade recommendations.</p>"
+    )
+
+
+def _class_line(split: ClassSplit | None, label: str) -> tuple[str, str]:
+    if split is None or split.scored == 0 or split.hit_rate is None or split.avg_return is None:
+        return (label, "no scored calls")
+    return (
+        label,
+        f"{split.scored} scored, hit rate {_pct(split.hit_rate)} ({split.hits} of {split.scored}), "
+        f"average return {_pct(split.avg_return)}",
+    )
+
+
+def _overlap_text(card: Scorecard) -> str:
+    if card.n_scored == 0 or card.overlap_scored is None:
+        return "no scored calls"
+    share = (
+        f"{card.largest_ticker} is {card.largest_ticker_share * 100:.2f}% of scored calls"
+        if card.largest_ticker and card.largest_ticker_share is not None
+        else "largest ticker share unknown"
+    )
+    return (
+        f"{card.overlap_scored} of {card.n_scored} scored calls overlap another scored call on the same ticker. "
+        f"{share}."
+    )
+
+
 def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     models = ", ".join(meta.models) or "grok"
     parts: list[str] = ['<section id="live">', "<h2>Live: real Grok calls</h2>"]
+    banner = _stale_banner(meta)
+    if banner:
+        parts.append(banner)
+    parts.append(
+        _list(
+            [
+                ("Last successful collection", _format_stamp(meta.last_collection_at)),
+                ("Last successful score", _format_stamp(meta.last_score_at)),
+            ]
+        )
+    )
     spans = []
     if meta.backfill_scans == 1:
         spans.append(f"1 backfill scan ({meta.backfill_first})")
@@ -184,7 +280,24 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     )
     parts.append(
         "<p>A swing call is entered at the first close after its as-of date and exits three closes after that "
-        "entry. Equal weight per call. A short call's return is the drop in price. The benchmark is SPY.</p>"
+        "entry. Equal weight per call. A short call's return is the drop in price. The benchmark is SPY for every "
+        "symbol. Crypto trades weekends while SPY does not, and the paper fill uses the latest SPY close on or "
+        "before the asset date. Paper fills use daily closes and ignore commissions, spread, borrow, funding, and "
+        "slippage. They are not a live-book P&amp;L. A hit is the sign of the paper return over the eval window, "
+        "not a filled order.</p>"
+    )
+    parts.append("<h3>Equity and crypto, reported separately</h3>")
+    parts.append(
+        _list(
+            [
+                _class_line(card.equity, "Equity (AAPL, MSFT, NVDA)"),
+                _class_line(card.crypto, "Crypto (BTC-USD, ETH-USD)"),
+            ]
+        )
+    )
+    parts.append(
+        "<p>The current benchmark is SPY for every symbol. Until a crypto-native comparator exists, that SPY-for-crypto "
+        "limit stays next to the crypto numbers. These splits are eval metrics, not a trading pair recommendation.</p>"
     )
 
     parts.append("<h3>Hit rate and return versus SPY</h3>")
@@ -195,6 +308,10 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
                 ("Average call return", _metric(card.avg_return, _pct, card)),
                 ("Average SPY return over the same windows", _metric(card.avg_benchmark, _pct, card)),
                 ("Average excess return", _metric(card.avg_excess, _pct, card)),
+                (
+                    "95% hit-rate interval",
+                    "simple interval on call rows, not an independence-adjusted trading confidence interval",
+                ),
             ]
         )
     )
@@ -262,7 +379,7 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
         "<p>The xAI API returns the URLs of the posts it read, not their text. When a call is scored, the text of "
         "each cited post is fetched from X's public embed endpoint, and the model's excerpt must appear in it, "
         "ignoring punctuation, spacing and emoji. A quote that skips a sentence without marking it fails. "
-        "Post text is not stored in this repository, only the result. The fixture below shows the same checks "
+        "Scoring keeps fetched oEmbed text in memory. Grok Build inputs may store public post text as research input, not as a quote feed. The fixture below shows the same checks "
         "catching a missing source, a misquote and an unsupported number.</p>"
     )
 
@@ -275,7 +392,7 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
                     (
                         f"{_pct(card.consistency)} across {card.repeated_groups} repeated ticker-days"
                         if card.consistency is not None
-                        else "not measured yet: needs a repeat scan of the same day"
+                        else "not measured: xAI credits blocked API reruns, and Grok Build daily automation is not switched on"
                     ),
                 ),
                 ("Shadow confirm agreement", "not run on live scans: the review pass would need the same as-of limits as the scan"),
@@ -284,6 +401,26 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     )
 
     parts.append("<h3>Per ticker</h3>")
+    parts.append(
+        "<p>Swing calls are held three closes, so calls on neighboring days overlap. Equal-weight hit rate still "
+        "treats each scored call as one row. Abstains stay out of hit rate and out of the overlap count.</p>"
+    )
+    parts.append(_list([("Overlap and concentration", _overlap_text(card))]))
+    split_rows = []
+    for key, label in (
+        ("backfill", "Backfill overlap"),
+        ("daily", "Daily overlap"),
+        ("grok_build", "Grok Build overlap"),
+    ):
+        mode_card = meta.by_mode.get(key)
+        if mode_card is None:
+            continue
+        split_rows.append((label, _overlap_text(mode_card)))
+    if split_rows:
+        parts.append(
+            "<p>Overlap stats follow the same split as the run-type rows. Backfill, daily API, and Grok Build stay separate.</p>"
+        )
+        parts.append(_list(split_rows))
     parts.append(
         _table(
             [("ticker", False), ("calls", True), ("scored", True), ("hits", True), ("avg return", True), ("avg excess", True)],
@@ -298,7 +435,16 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
             _table(
                 [("ticker", False), ("as of", False), ("direction", False), ("status", False)],
                 [
-                    [row.ticker, row.as_of, row.direction, f"pending, scored after {row.hold} closes (about {row.score_after})"]
+                    [
+                        row.ticker,
+                        row.as_of,
+                        row.direction,
+                        (
+                            f"overdue, scored after {row.hold} closes (about {row.score_after})"
+                            if row.score_after and row.score_after < datetime.now(timezone.utc).date().isoformat()
+                            else f"pending, scored after {row.hold} closes (about {row.score_after})"
+                        ),
+                    ]
                     for row in shown
                 ],
             )
@@ -356,7 +502,8 @@ _CSS = """
   h2 { font-size: 1.3rem; margin: 2.2rem 0 0.5rem; }
   h3 { font-size: 1.05rem; margin: 1.6rem 0 0.4rem; }
   p { margin: 0.6rem 0; }
-  .banner, .note { background: var(--bg-note); padding: 0.75rem 1rem; border-radius: 6px; }
+  .banner, .note, .stale { background: var(--bg-note); padding: 0.75rem 1rem; border-radius: 6px; }
+  .stale { border: 1px solid var(--border); }
   ul.metrics { list-style: none; padding: 0; margin: 0.4rem 0 1rem; }
   ul.metrics li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; border-bottom: 1px solid var(--border); }
   ul.metrics li strong { text-align: right; font-weight: 600; }

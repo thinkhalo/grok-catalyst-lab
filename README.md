@@ -5,11 +5,13 @@
 
 Grok Catalyst Lab uses Grok's live X and web search to turn posts about a watchlist into structured trade ideas with cited sources, then a local quality lab paper-trades every call and scores it: hit rate, return versus buy and hold, calibration, rerun consistency, and whether the cited posts actually say what the model claims.
 
-It does not place orders, and it does not read an account. Fixture mode runs with no API key. Live mode needs only `XAI_API_KEY`.
+Not investment advice. This lab does not place orders and does not read an account. It scores research and eval calls on synthetic or public demo data. It is not a performance claim for a live book. It is not a trading-signal service.
 
-[See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/)
+Fixture mode runs with no API key. Live mode needs only `XAI_API_KEY`.
 
-Status, 2026-12-05: 75 live API calls are logged and scored (Nov 9 to 26). The xAI API account is out of credits, so the weekday API scan is failing until it is topped up. A second path, a Grok Build agent writing calls from saved X posts, has its first day scored, and its daily automation is ready but not switched on.
+[See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). A stale banner on that page means the published scorecard is behind the scoring cadence.
+
+Status, 2026-12-26: 75 live API calls are logged. The 6 Dec daily calls are scored, so live pending is 0. The xAI API account is out of credits, so the weekday API scan is failing until it is topped up. A second path, a Grok Build agent writing calls from saved X posts, has its first day scored, and its daily automation is ready but not switched on.
 
 ## Why I built this
 
@@ -27,13 +29,13 @@ These are real `grok-4.7` calls on the public demo watchlist (AAPL, MSFT, NVDA, 
 | --- | --- |
 | Calls logged | 75 (70 backfill, 5 daily) |
 | Abstains (flat) | 40 |
-| Scored directional calls | 31 |
-| Pending | 4, scored after 3 closes (about 2026-12-10) |
-| Hit rate | 35.48% (11 of 31, 95% interval 21.12% to 53.05%) |
-| Average call return | -0.68% |
-| Average SPY return, same windows | 0.99% |
-| Average excess return | -1.67% |
-| Brier score | 0.236 |
+| Scored directional calls | 35 |
+| Pending | 0 |
+| Hit rate | 40.00% (14 of 35, 95% interval 25.55% to 56.43%) |
+| Average call return | -0.36% |
+| Average SPY return, same windows | 0.60% |
+| Average excess return | -0.96% |
+| Brier score | 0.230 |
 | Excerpts found in the real post text | 116 of 140 (82.86%) |
 | Percent figures in a thesis not found in a cited post | 8 |
 | Cited posts dated after their cutoff | 0 of 138 |
@@ -41,13 +43,16 @@ These are real `grok-4.7` calls on the public demo watchlist (AAPL, MSFT, NVDA, 
 
 What I read from it:
 
-- On 31 calls the hit rate is below a coin flip and the average call lost to SPY. The interval is wide enough that this is not proof Grok is bad here, and not proof it is good.
-- The calls are not independent. Each swing call is held three closes, so calls on neighboring days overlap, and 11 of the 31 are NVDA.
-- By ticker: NVDA 7 hits of 11, MSFT 2 of 6, BTC-USD 2 of 4, AAPL 0 of 4, ETH-USD 0 of 6.
+- On 35 calls the hit rate is below a coin flip and the average call lost to SPY. The interval is wide enough that this is not proof Grok is bad here, and not proof it is good. The sample is small and is not proof of edge.
+- The calls are not independent. Each swing call is held three closes, so calls on neighboring days overlap, and 12 of the 35 are NVDA.
+- By ticker: NVDA 8 hits of 12, MSFT 3 of 7, BTC-USD 3 of 5, AAPL 0 of 4, ETH-USD 0 of 7.
+- Equity and crypto are reported separately. Equity (AAPL, MSFT, NVDA): 23 scored, hit rate 47.83% (11 of 23), average return 0.21%. Crypto (BTC-USD, ETH-USD): 12 scored, hit rate 25.00% (3 of 12), average return -1.45%. The benchmark is SPY for every symbol. Crypto trades weekends while SPY does not, and the paper fill uses the latest SPY close on or before the asset date.
+- Paper fills use daily closes. They ignore commissions, spread, borrow, funding, and slippage. They are not a live-book P&L. A hit is the sign of the paper return over the eval window, not a filled order.
+- Swing calls are held three closes, so calls on neighboring days overlap. Equal-weight hit rate still treats each scored call as one row. The 95% interval is a simple interval on call rows, not an independence-adjusted trading confidence interval. Overlap stats follow the same split as backfill, daily API, and Grok Build. NVDA is 12 of 35 scored calls (34.29%).
 - Grok went flat on 40 of 75 calls. It said "no trade" more often than it picked a side.
 - About one in six quotes in a thesis does not appear in the cited post, and 8 theses state a percent that no cited post contains. That is the failure the lab was built to catch, and on real calls it shows up.
 - Backfill covers 2026-11-09 to 2026-11-26, 14 of the planned weekdays. The next three scans (2026-11-27, 11-30 and 12-01) failed with HTTP 403 and the message "your team has either used all available credits or reached its monthly spending limit". That is the xAI account, not the code, so retrying cannot fix it. The backfill now recognizes that error, stops straight away with a clear message, and keeps every day already saved. Other errors (timeouts, 429, 5xx) are retried with waits of 20, 60 and 120 seconds, and a day that still fails does not stop the others. Dates already logged are skipped, so rerunning the workflow after the account is topped up fills in the gap.
-- Rerun consistency is not measured yet. It needs repeat scans of the same day, which the same credit limit blocked. The workflow has a `rerun_days` input for it, described below.
+- Rerun consistency is not measured. API reruns need xAI credits, and Grok Build daily automation is not switched on. The sample plan is in [docs/RERUN_CONSISTENCY.md](docs/RERUN_CONSISTENCY.md). Consistency is an eval metric, not trading reliability and not a reason to size a position.
 
 ### How the backfill avoided lookahead
 
@@ -61,7 +66,9 @@ Each backfill scan ran with its own as-of date:
 
 ### How the quote check works on live calls
 
-The xAI API returns the URLs of the posts it read, not their text. When a call is scored with `--verify-posts`, the text of each cited post is fetched from X's public embed endpoint, and the model's excerpt must appear in it, ignoring punctuation, spacing and emoji. Post text is held in memory and not stored in this repository, only the result. A quote that skips a sentence without marking it counts as a failure, so the 82.86% is a strict number.
+The xAI API returns the URLs of the posts it read, not their text. When a call is scored with `--verify-posts`, the text of each cited post is fetched from X's public embed endpoint, and the model's excerpt must appear in it, ignoring punctuation, spacing and emoji. Scoring keeps that oEmbed text in memory. Only the pass or fail result is stored. Grok Build input files may store public post text as research input for offline citation checks, not as a quote feed. A quote that skips a sentence without marking it counts as a failure, so the 82.86% is a strict number.
+
+If a cited post is deleted or not public, grounding marks it unavailable and leaves it out of the support-rate denominator. To ask that a cited post ID be dropped from published excerpts or results, open a private report as described in [SECURITY.md](SECURITY.md). The maintainer adds that post ID to `data/takedowns.json`. The lab does not republish the post body. The next scorecard rebuild drops that post ID and its excerpt from published excerpts and results, marks the citation unavailable, and leaves it out of the support-rate denominator.
 
 ## Results on the sample data
 
@@ -86,7 +93,7 @@ A fuller writeup, including each grounding failure, is in [examples/sample_repor
 ```markdown
 # Trade-call quality report
 
-Synthetic or public demo data only. This report scores research calls. It does not place orders and it is not a performance claim for a live book.
+Not investment advice. This lab does not place orders and does not read an account. It scores research and eval calls on synthetic or public demo data. It is not a performance claim for a live book.
 
 ## Coverage
 
@@ -144,21 +151,24 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 # Offline. Logs the invented fixture, then scores it.
-python -m grok_catalyst_lab radar scan --fixture --advise
+python -m grok_catalyst_lab radar scan --fixture --advise --db .lab/calls.db
 # Repeat the scan before scoring if you want the consistency metric.
-python -m grok_catalyst_lab lab score
-python -m grok_catalyst_lab lab report --out examples/sample_report.md
+python -m grok_catalyst_lab lab score --db .lab/calls.db
+python -m grok_catalyst_lab lab report --db .lab/calls.db --out examples/sample_report.md
 ```
+
+Python 3.11 or newer. `pip install -e ".[dev]"` installs pytest. `pip install -e ".[prices]"` installs yfinance. The fixture path still runs with neither an xAI key nor yfinance.
+
+The CLI default database is `.lab/calls.db`. The published scorecard, `scripts/score_live.sh`, and the workflows use `data/calls.db`. Pass `--db` so those two paths stay distinct.
 
 After `pip install -e .`, `grok-catalyst radar scan --fixture` is the same command.
 
-Live mode. Copy `.env.example` to `.env` and set `XAI_API_KEY`:
+Live mode. Copy `.env.example` to `.env` and set `XAI_API_KEY`. A live scan spends xAI credits and is optional:
 
 ```bash
-python -m grok_catalyst_lab radar scan
-python -m grok_catalyst_lab radar scan --advise
-pip install yfinance
-python -m grok_catalyst_lab lab score --source yfinance --start 2026-01-01 --end 2026-04-01
+python -m grok_catalyst_lab radar scan --db data/calls.db
+python -m grok_catalyst_lab radar scan --advise --db data/calls.db
+python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start 2026-01-01 --end 2026-04-01
 ```
 
 ## How Grok is used
@@ -169,16 +179,17 @@ Live scans call the xAI Responses API (`POST https://api.x.ai/v1/responses`) wit
 
 ## Live Grok runs
 
-Two workflows run on GitHub Actions with the `XAI_API_KEY` repo secret, which is never printed:
+The weekday xAI API scan is off. `daily-radar.yml` stays `disabled_manually` because the xAI account is out of credits and the owner has not re-enabled it. Scoring does not need that workflow.
 
-- `daily-radar.yml` scans the public demo watchlist every weekday, scores the log, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). See the [latest runs](https://github.com/thinkhalo/grok-catalyst-lab/actions/workflows/daily-radar.yml).
-- `backfill.yml` is a manual run (`workflow_dispatch`) that scans past weekdays with a strict as-of date, so the scorecard has real scored calls instead of waiting weeks. It skips dates already logged. Details on lookahead are under [Live results](#live-results).
+- `score-weekday.yml` runs every weekday at 22:00 UTC and on `workflow_dispatch`. It scores pending calls with yfinance, quote-checks cited posts, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). It needs no xAI key and makes no xAI call.
+- `score.yml` logs new Grok Build call files, scores, and republishes. It also needs no xAI key.
+- `backfill.yml` is a manual run (`workflow_dispatch`) that scans past weekdays with a strict as-of date, so the scorecard has real scored calls instead of waiting weeks. It skips dates already logged. It needs `XAI_API_KEY`. Details on lookahead are under [Live results](#live-results).
 
 A rerun is a second scan of a day that already has one, with the same as-of date, window and rules. Reruns are kept out of the hit rate so no call is counted twice. They only feed the rerun consistency line, which compares the direction (long, short or flat) of each ticker across the repeated scans. Wording is not compared, because two runs never phrase a thesis the same way.
 
 Both end by running `scripts/score_live.sh`, which scores `data/calls.db` with yfinance, checks the cited posts, and writes `docs/index.html`. It also builds the invented fixture database so the page shows the fixture section next to the live one.
 
-The first daily run was Dec 5, 2026, with five calls that are still pending. Swing calls are entered at the first close after the as-of date and scored three closes after that entry, so a call needs four closes in total. Until then the scorecard shows "pending, scored after 3 closes" with the date it should score, rather than a blank.
+The 6 Dec daily calls are scored. Live pending is 0. Swing calls are entered at the first close after the as-of date and scored three closes after that entry, so a call needs four closes in total. Until then the scorecard shows "pending, scored after 3 closes" with the date it should score, rather than a blank.
 
 Commands for the same flow (the Grok Build path is `radar build`, see above):
 
@@ -198,7 +209,7 @@ python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.d
 
 The xAI API needs credits for every scan, and the account ran out partway through the backfill. Grok also ships its own agent platform, Grok Build, that comes with my plan. So I added a second way in: a Grok Build agent reads a saved file of X posts, writes the calls, and the lab checks them the same way it checks the API's.
 
-- `data/build_inputs/2026-11-27.json` has 224 X posts for the five watchlist symbols, all written before 2026-11-27 00:00 US Eastern (the same cutoff the API backfill uses). They were pulled with a read-only X full-archive search, and each post was checked against the cutoff by its timestamp and by the time encoded in its post ID.
+- `data/build_inputs/2026-11-27.json` has 224 X posts for the five watchlist symbols, all written before 2026-11-27 00:00 US Eastern (the same cutoff the API backfill uses). They were pulled with a read-only X full-archive search, and each post was checked against the cutoff by its timestamp and by the time encoded in its post ID. That file is research input for offline citation checks. It is not a quote feed and it is not investment advice.
 - The agent writes `data/build_calls/2026-11-27.json` in the same call schema the live radar returns. `radar build` validates it: one call per symbol, every citation is one of the supplied posts, every excerpt is word for word from that post, every percent figure in a thesis is in a cited post.
 - Calls are logged as mode `grok_build`, scored and quote-checked like everything else, and shown as their own row on the scorecard, outside the live totals.
 - First result, 2026-11-27: the agent made 2 directional calls out of 5 (NVDA long, ETH-USD short; AAPL, MSFT and BTC-USD flat). Both lost: 0 of 2 hits, average excess return -2.21% versus SPY. 21 of 22 cited excerpts were found in the real post text. One day is not a result, only proof that the path works end to end.
@@ -262,7 +273,7 @@ python -m pytest
 
 The tests stay offline. They cover JSON parsing, the search-tool request (including the schema-rejection retry), watchlist filtering, shadow agreement, async backpressure, paper-trade math, grounding, consistency, and the fixture CLI from scan through report.
 
-`yfinance` is an optional extra (`pip install yfinance`) for public closes. The tests never download prices.
+`yfinance` is an optional extra (`pip install -e ".[prices]"`) for public closes. Default pytest stays offline and never downloads prices. The optional `live-contracts` workflow is a separate named gate for live yfinance scoring and one public oEmbed fetch. CI installs the pinned `requirements.txt` set and fails under 85% line coverage of `grok_catalyst_lab`.
 
 ## Configuration
 

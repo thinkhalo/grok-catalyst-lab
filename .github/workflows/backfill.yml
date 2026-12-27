@@ -48,7 +48,7 @@ jobs:
 
       - name: Install dependencies
         if: env.XAI_API_KEY != ''
-        run: pip install -r requirements.txt yfinance
+        run: pip install -r requirements.txt
 
       - name: Backfill scans
         if: env.XAI_API_KEY != ''

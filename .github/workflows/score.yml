@@ -9,6 +9,7 @@ on:
     paths:
       - "data/build_calls/*.json"
       - "data/build_inputs/*.json"
+      - "data/takedowns.json"
 
 concurrency:
   group: radar-db
@@ -30,7 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt yfinance
+        run: pip install -r requirements.txt
 
       - name: Log Grok Build calls that are not logged yet
         run: |
@@ -51,6 +52,8 @@ jobs:
           git config user.email "179855801+thinkhalo@users.noreply.github.com"
           git add docs/index.html data/calls.db
           if [ -f data/build.db ]; then git add data/build.db; fi
+          if [ -f data/eval/grounding_grok-4.7_backfill.json ]; then git add data/eval/grounding_grok-4.7_backfill.json; fi
+          git add data/build_inputs data/build_calls
           if git diff --cached --quiet; then
             echo "No scorecard changes to publish."
             exit 0

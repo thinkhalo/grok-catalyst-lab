@@ -1,6 +1,6 @@
 # Trade-call quality report
 
-Synthetic or public demo data only. This report scores research calls. It does not place orders and it is not a performance claim for a live book.
+Not investment advice. This lab does not place orders and does not read an account. It scores research and eval calls on synthetic or public demo data. It is not a performance claim for a live book.
 
 ## Coverage
 

@@ -43,6 +43,15 @@ class TickerRow:
 
 
 @dataclass
+class ClassSplit:
+    name: str
+    scored: int
+    hits: int
+    hit_rate: float | None
+    avg_return: float | None
+
+
+@dataclass
 class PendingRow:
     ticker: str
     as_of: str
@@ -87,6 +96,11 @@ class Scorecard:
     returned_posts_late: int = 0
     excluded_for_lookahead: int = 0
     sources_unavailable: int = 0
+    equity: ClassSplit | None = None
+    crypto: ClassSplit | None = None
+    overlap_scored: int | None = None
+    largest_ticker: str | None = None
+    largest_ticker_share: float | None = None
 
 
 def build_scorecard(
@@ -104,6 +118,7 @@ def build_scorecard(
     avg_excess = _mean([float(row["excess_return"]) for row in scored])
     pending = _pending_rows(signals, by_id)
     excluded = [row for row in by_id.values() if row["status"] == "excluded_lookahead"]
+    largest = _largest_ticker(signals, by_id)
     posts = _post_audit(signals)
     brier = _brier(signals, by_id)
     bins = _calibration(signals, by_id)
@@ -145,6 +160,11 @@ def build_scorecard(
         returned_posts=posts["returned"],
         returned_posts_late=posts["returned_late"],
         excluded_for_lookahead=len(excluded),
+        equity=_class_split("equity", signals, by_id, crypto=False),
+        crypto=_class_split("crypto", signals, by_id, crypto=True),
+        overlap_scored=_overlap_scored(signals, by_id),
+        largest_ticker=largest[0],
+        largest_ticker_share=largest[1],
     )
 
 
@@ -269,6 +289,74 @@ def _mean(values: list[float]) -> float | None:
     if not values:
         return None
     return sum(values) / len(values)
+
+
+def _is_crypto(ticker: str) -> bool:
+    return ticker.upper().endswith("-USD")
+
+
+def _class_split(
+    name: str, signals: list[StoredSignal], by_id: dict[int, dict], *, crypto: bool
+) -> ClassSplit:
+    scored = [
+        by_id[signal.id]
+        for signal in signals
+        if signal.id in by_id
+        and by_id[signal.id]["status"] == "scored"
+        and _is_crypto(signal.ticker) is crypto
+    ]
+    hits = sum(1 for row in scored if row["hit"])
+    return ClassSplit(
+        name=name,
+        scored=len(scored),
+        hits=hits,
+        hit_rate=(hits / len(scored)) if scored else None,
+        avg_return=_mean([float(row["asset_return"]) for row in scored]),
+    )
+
+
+def _overlap_scored(signals: list[StoredSignal], by_id: dict[int, dict]) -> int | None:
+    """Count scored calls whose hold window overlaps another scored call on the same ticker.
+
+    Abstains stay out. A missing entry or exit date cannot prove overlap, so that
+    call is left out of the overlap count rather than treated as independent.
+    """
+    windows: list[tuple[str, str, str, int]] = []
+    for signal in signals:
+        row = by_id.get(signal.id)
+        if row is None or row["status"] != "scored":
+            continue
+        entry = row.get("entry_date")
+        exit_date = row.get("exit_date")
+        if not entry or not exit_date:
+            continue
+        windows.append((signal.ticker, str(entry), str(exit_date), signal.id))
+    if not windows:
+        return None
+    overlapping = 0
+    for index, (ticker, entry, exit_date, signal_id) in enumerate(windows):
+        for other_index, (other_ticker, other_entry, other_exit, other_id) in enumerate(windows):
+            if index == other_index or ticker != other_ticker or signal_id == other_id:
+                continue
+            if not (exit_date < other_entry or other_exit < entry):
+                overlapping += 1
+                break
+    return overlapping
+
+
+def _largest_ticker(signals: list[StoredSignal], by_id: dict[int, dict]) -> tuple[str | None, float | None]:
+    counts: dict[str, int] = defaultdict(int)
+    total = 0
+    for signal in signals:
+        row = by_id.get(signal.id)
+        if row is None or row["status"] != "scored":
+            continue
+        counts[signal.ticker] += 1
+        total += 1
+    if not total:
+        return None, None
+    ticker, count = max(counts.items(), key=lambda item: (item[1], item[0]))
+    return ticker, count / total
 
 
 def _pending_rows(signals: list[StoredSignal], by_id: dict[int, dict]) -> list[PendingRow]:
