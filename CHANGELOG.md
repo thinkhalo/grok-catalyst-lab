@@ -6,8 +6,8 @@ Eval-lab packaging for the public scorecard. This is not a production trading sy
 
 - Score the 6 Dec daily calls and keep live pending at 0 on the branch scorecard.
 - Add a weekday score-only workflow that needs no xAI key.
-- Show last collection time, last score time, and a stale banner when the published score is older than two US equity sessions.
-- Add the advice disclaimer, `SECURITY.md`, and cited-post takedown list.
+- Show last collection time, last score time, and a stale banner when the published score is older than two US equity sessions. The published page also rechecks that age when a visitor opens it.
+- Add the advice disclaimer, `SECURITY.md`, and cited-post takedown list. A later score keeps a lookahead exclusion and an unavailable finding after the cited locator is dropped.
 - Split equity and crypto results, state that paper fills omit costs and slippage, and show overlap and ticker concentration.
 - Report rerun consistency as not measured, with the credit and automation blocker named.
 - Pin `openai`, `pytest`, `pytest-cov`, and `yfinance`. Add Dependabot for pip and GitHub Actions.

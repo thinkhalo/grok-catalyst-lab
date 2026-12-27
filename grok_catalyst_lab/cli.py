@@ -274,6 +274,14 @@ def _build(args: argparse.Namespace) -> int:
         return 0
     if not calls_path.exists():
         raise RuntimeError(f"no calls file at {calls_path}. The Grok Build agent writes it, see docs/GROK_BUILD_MODE.md")
+    if args.skip_if_logged and not args.dry_run:
+        store = LabStore(args.db)
+        try:
+            if store.has_scan(MODE, as_of):
+                print(f"{MODE} calls for {as_of} are already logged, skipped")
+                return 0
+        finally:
+            store.close()
     scan = scan_from_calls(inputs, calls_path.read_text(encoding="utf-8"), args.agent_model)
     errors, problems = validate(inputs, scan)
     for line in errors:
@@ -420,7 +428,7 @@ def _score(args: argparse.Namespace) -> int:
         else:
             book = PriceBook.from_json(args.prices)
         corpus = resolve_corpus(args.source, args.corpus)
-        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book))
+        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book), store.outcomes())
         findings = _grounding_findings(store, signals, corpus, args.verify_posts)
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
@@ -578,13 +586,23 @@ def _grounding_findings(store: LabStore, signals, corpus, verify_posts: bool) ->
     return findings
 
 
-def apply_lookahead_exclusions(signals, outcomes: list[Outcome]) -> list[Outcome]:
-    """A call that cites an X post dated after its as-of cutoff is not scored."""
+def apply_lookahead_exclusions(signals, outcomes: list[Outcome], previous=None) -> list[Outcome]:
+    """A call that cites an X post dated after its as-of cutoff is not scored.
+
+    A takedown may later replace that locator with [dropped]. The earlier
+    exclusion stays, so a redacted lookahead call cannot re-enter the hit rate.
+    """
     by_id = {signal.id: signal for signal in signals}
+    kept_excluded = {
+        int(row["signal_id"])
+        for row in (previous or [])
+        if row["status"] == "excluded_lookahead"
+    }
     result: list[Outcome] = []
     for outcome in outcomes:
         signal = by_id.get(outcome.signal_id)
-        if signal is not None and outcome.status != "abstain" and audit_signal(signal).cited_late > 0:
+        late = signal is not None and audit_signal(signal).cited_late > 0
+        if outcome.status != "abstain" and (late or outcome.signal_id in kept_excluded):
             result.append(Outcome(signal_id=outcome.signal_id, status="excluded_lookahead"))
         else:
             result.append(outcome)

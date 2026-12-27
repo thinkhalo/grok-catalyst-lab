@@ -247,6 +247,10 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
     assert scorecard_is_stale(old, today=date(2026, 12, 26))
     stale_page = render_site(card, card, old)
     assert "Pending calls are unscored eval rows, not trade recommendations." in stale_page
+    fresh_page = render_site(card, card, fresh)
+    assert 'data-last-score-at="2026-12-26T22:00:00+00:00"' in fresh_page
+    assert "sessionsAfter" in fresh_page
+    assert "This published scorecard is stale" in fresh_page
 
 
 def test_zero_scored_calls_do_not_publish_zero_overlap():

@@ -189,3 +189,108 @@ def test_score_redacts_after_marking_unavailable(tmp_path, monkeypatch):
     assert "source_unavailable" in statuses
     assert citations[0].excerpt == "[dropped]"
     assert citations[0].locator == "[dropped]"
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices), "--verify-posts"]) == 0
+    store = LabStore(db)
+    statuses = [row["status"] for row in store.findings()]
+    store.close()
+    assert "source_unavailable" in statuses
+    assert "not_in_tool_results" not in statuses
+
+
+def test_takedown_keeps_lookahead_exclusion_on_rescore(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from grok_catalyst_lab.posts import PostFetcher
+
+    late_post = 2123974690704441619
+
+    class _LateSDK:
+        def __init__(self):
+            self.responses = self
+
+        def create(self, **kwargs):
+            idea = {
+                "ticker": "NVDA",
+                "direction": "short",
+                "thesis": "Leadership turmoil, with a 5% drop noted.",
+                "sentiment": -0.4,
+                "confidence": 0.6,
+                "horizon": "swing",
+                "catalysts": [{"category": "other", "summary": "turmoil", "citation_ids": ["1"]}],
+                "citations": [
+                    {
+                        "source_id": "1",
+                        "kind": "x_post",
+                        "locator": str(late_post),
+                        "excerpt": "APPLE $AAPL JUST REPORTED EARNINGS",
+                    }
+                ],
+            }
+            return SimpleNamespace(
+                output_text=json.dumps({"ideas": [idea]}),
+                output=[],
+                citations=[f"https://x.com/i/status/{late_post}"],
+                usage=SimpleNamespace(
+                    input_tokens=100,
+                    output_tokens=50,
+                    cost_in_usd_ticks=6_000_000_000,
+                    server_side_tool_usage_details={"x_search_calls": 4, "x_posts_fetched": 30},
+                ),
+            )
+
+    db = tmp_path / "calls.db"
+    prices = tmp_path / "prices.json"
+    dates = [f"2026-11-{day:02d}" for day in range(21, 31)]
+    prices.write_text(
+        json.dumps(
+            {
+                "benchmark": "SPY",
+                "series": {
+                    "NVDA": [{"date": day, "close": 100.0 + i} for i, day in enumerate(dates)],
+                    "SPY": [{"date": day, "close": 100.0} for day in dates],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    store = LabStore(db)
+    store.add_scan(scan_live(XaiClient("local-test-key", client=_LateSDK()), ["NVDA"], as_of="2026-11-20", strict_asof=True))
+    store.close()
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices)]) == 0
+    store = LabStore(db)
+    assert store.outcomes()[0]["status"] == "excluded_lookahead"
+    store.close()
+    monkeypatch.setattr("grok_catalyst_lab.cli.load_takedown_ids", lambda path=None: {late_post})
+    monkeypatch.setattr(PostFetcher, "text", lambda self, identifier: "this fetch must not run")
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices)]) == 0
+    store = LabStore(db)
+    status = store.outcomes()[0]["status"]
+    locator = store.signals()[0].citations[0].locator
+    store.close()
+    assert locator == "[dropped]"
+    assert status == "excluded_lookahead"
+
+
+def test_skip_if_logged_accepts_redacted_build_files(tmp_path):
+    inputs = tmp_path / "2026-11-27.json"
+    calls = tmp_path / "calls.json"
+    db = tmp_path / "build.db"
+    inputs.write_text((Path(__file__).resolve().parents[1] / "data" / "build_inputs" / "2026-11-27.json").read_text(encoding="utf-8"), encoding="utf-8")
+    calls.write_text((Path(__file__).resolve().parents[1] / "data" / "build_calls" / "2026-11-27.json").read_text(encoding="utf-8"), encoding="utf-8")
+    source_db = Path(__file__).resolve().parents[1] / "data" / "build.db"
+    db.write_bytes(source_db.read_bytes())
+    apply_takedowns_to_build_inputs(tmp_path, {2123797413336875200})
+    apply_takedowns_to_build_calls(tmp_path, {2123797413336875200})
+    assert main(
+        [
+            "radar",
+            "build",
+            "--inputs",
+            str(inputs),
+            "--calls",
+            str(calls),
+            "--db",
+            str(db),
+            "--skip-if-logged",
+        ]
+    ) == 0
