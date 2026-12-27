@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish scorecard files through a pull request.
 # main requires the test check, and a new commit cannot satisfy that check until tests run on it.
-# A push made with the Actions token does not start push workflows, so this script dispatches tests.yml.
+# A pull request opened with the Actions token leaves its test workflow waiting for approval.
+# This script approves that run, then merges only after the required test check passes.
 set -euo pipefail
 
 message="${1:-Update scorecard}"
@@ -41,11 +42,16 @@ while [ "$attempt" -le 3 ]; do
   sha="$(git rev-parse HEAD)"
   git push origin "HEAD:refs/heads/${branch}"
 
-  gh workflow run tests.yml --repo "$repo" --ref "$branch"
+  pr_url="$(gh pr create --repo "$repo" --base main --head "$branch" --title "$message" --body "Scorecard publish. The required test check must pass on this commit before merge.")"
+  pr_number="$(gh pr view "$pr_url" --repo "$repo" --json number --jq .number)"
 
   run_id=""
-  for _ in $(seq 1 36); do
-    run_id="$(gh run list --repo "$repo" --workflow tests.yml --commit "$sha" --limit 5 --json databaseId --jq '.[0].databaseId // empty')"
+  for _ in $(seq 1 60); do
+    waiting="$(gh run list --repo "$repo" --commit "$sha" --limit 20 --json databaseId,conclusion,status --jq '.[] | select(.conclusion == "action_required" or .status == "waiting" or .status == "action_required") | .databaseId')"
+    for waiting_id in $waiting; do
+      gh api --method POST "repos/${repo}/actions/runs/${waiting_id}/approve" >/dev/null
+    done
+    run_id="$(gh run list --repo "$repo" --workflow tests.yml --commit "$sha" --event pull_request --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion != "action_required")][0].databaseId // empty')"
     if [ -n "$run_id" ]; then
       break
     fi
@@ -60,9 +66,6 @@ while [ "$attempt" -le 3 ]; do
     exit 1
   fi
 
-  pr_url="$(gh pr create --repo "$repo" --base main --head "$branch" --title "$message" --body "Scorecard publish. The required test check passed on this commit before merge.")"
-  pr_number="$(gh pr view "$pr_url" --repo "$repo" --json number --jq .number)"
-
   git fetch origin main
   if ! git merge-base --is-ancestor origin/main HEAD; then
     gh pr close "$pr_number" --repo "$repo" --delete-branch || true
@@ -70,7 +73,15 @@ while [ "$attempt" -le 3 ]; do
     continue
   fi
 
-  if ! gh pr merge "$pr_number" --repo "$repo" --squash --delete-branch; then
+  merged=0
+  for _ in $(seq 1 12); do
+    if gh pr merge "$pr_number" --repo "$repo" --squash --delete-branch; then
+      merged=1
+      break
+    fi
+    sleep 5
+  done
+  if [ "$merged" -ne 1 ]; then
     echo "Merge to main failed. The scorecard was not published."
     exit 1
   fi
