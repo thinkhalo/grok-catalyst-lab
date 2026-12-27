@@ -16,7 +16,7 @@ jobs:
     outputs:
       only_data: ${{ steps.files.outputs.only_data }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

@@ -38,7 +38,7 @@ jobs:
         if: env.XAI_API_KEY == ''
         run: echo "No XAI_API_KEY secret is set. Skipping the backfill."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.XAI_API_KEY != ''
         with:
           fetch-depth: 0
