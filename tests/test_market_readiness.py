@@ -328,6 +328,15 @@ def test_weekday_score_workflow_needs_no_xai_key():
     assert "radar scan" not in text
     assert "radar backfill" not in text
     assert "force" not in text.lower()
+    assert "scripts/publish_scorecard.sh" in text
+    assert "git push origin HEAD:main" not in text
+    publish = (ROOT / "scripts" / "publish_scorecard.sh").read_text(encoding="utf-8")
+    assert "gh workflow run tests.yml" in publish
+    assert "gh pr merge" in publish
+    assert "git push origin HEAD:main" not in publish
+    assert "force" not in publish.lower()
+    tests = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch" in tests
 
 
 def test_requirements_are_pinned_and_ci_uses_them():
