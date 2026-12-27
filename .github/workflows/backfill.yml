@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
     env:
       XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
       BACKFILL_START: ${{ inputs.start }}
@@ -64,16 +66,6 @@ jobs:
 
       - name: Publish backfill and scorecard
         if: ${{ always() && env.XAI_API_KEY != '' }}
-        run: |
-          set -euo pipefail
-          git config user.name "thinkhalo"
-          git config user.email "179855801+thinkhalo@users.noreply.github.com"
-          git add docs/index.html data/calls.db
-          if [ -f data/build.db ]; then git add data/build.db; fi
-          if git diff --cached --quiet; then
-            echo "Nothing new to publish."
-            exit 0
-          fi
-          git commit -m "Backfill live Grok scans and refresh the scorecard"
-          git pull --rebase origin main
-          git push origin HEAD:main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_scorecard.sh "Backfill live Grok scans and refresh the scorecard"

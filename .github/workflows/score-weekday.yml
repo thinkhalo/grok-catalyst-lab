@@ -15,9 +15,11 @@ concurrency:
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,18 +36,6 @@ jobs:
         run: bash scripts/score_live.sh
 
       - name: Publish updated scorecard
-        run: |
-          set -euo pipefail
-          git config user.name "thinkhalo"
-          git config user.email "179855801+thinkhalo@users.noreply.github.com"
-          git add docs/index.html data/calls.db
-          if [ -f data/build.db ]; then git add data/build.db; fi
-          if [ -f data/eval/grounding_grok-4.7_backfill.json ]; then git add data/eval/grounding_grok-4.7_backfill.json; fi
-          git add data/build_inputs data/build_calls
-          if git diff --cached --quiet; then
-            echo "No scorecard changes to publish."
-            exit 0
-          fi
-          git commit -m "Update scorecard"
-          git pull --rebase origin main
-          git push origin HEAD:main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_scorecard.sh "Update scorecard"

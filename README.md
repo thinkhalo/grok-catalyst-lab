@@ -181,7 +181,7 @@ Live scans call the xAI Responses API (`POST https://api.x.ai/v1/responses`) wit
 
 The weekday xAI API scan is off. `daily-radar.yml` stays `disabled_manually` because the xAI account is out of credits and the owner has not re-enabled it. Scoring does not need that workflow.
 
-- `score-weekday.yml` runs every weekday at 22:00 UTC and on `workflow_dispatch`. It scores pending calls with yfinance, quote-checks cited posts, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). It needs no xAI key and makes no xAI call.
+- `score-weekday.yml` runs every weekday at 22:00 UTC and on `workflow_dispatch`. It scores pending calls with yfinance, quote-checks cited posts, and republishes the [Pages scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). It needs no xAI key and makes no xAI call. The scorecard commit lands on `main` through a pull request after the required `test` check passes.
 - `score.yml` logs new Grok Build call files, scores, and republishes. It also needs no xAI key.
 - `backfill.yml` is a manual run (`workflow_dispatch`) that scans past weekdays with a strict as-of date, so the scorecard has real scored calls instead of waiting weeks. It skips dates already logged. It needs `XAI_API_KEY`. Details on lookahead are under [Live results](#live-results).
 
