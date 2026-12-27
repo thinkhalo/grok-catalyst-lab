@@ -157,7 +157,7 @@ python -m grok_catalyst_lab lab score --db .lab/calls.db
 python -m grok_catalyst_lab lab report --db .lab/calls.db --out examples/sample_report.md
 ```
 
-Python 3.11 or newer. `pip install -e ".[dev]"` installs pytest. `pip install -e ".[prices]"` installs yfinance. The fixture path still runs with neither an xAI key nor yfinance.
+Python 3.11 or newer. `pip install -e ".[dev]"` installs pytest and the pinned yfinance package used by the offline price-contract tests. `pip install -e ".[prices]"` installs yfinance for public closes. The fixture path still runs with neither an xAI key nor a price download.
 
 The CLI default database is `.lab/calls.db`. The published scorecard, `scripts/score_live.sh`, and the workflows use `data/calls.db`. Pass `--db` so those two paths stay distinct.
 

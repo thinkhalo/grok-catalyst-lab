@@ -13,5 +13,5 @@ Eval-lab packaging for the public scorecard. This is not a production trading sy
 - Lock the stored flat-call abstain contract: the flat stays out of hit rate, Brier, and average return.
 - Pin `openai`, `pytest`, `pytest-cov`, and `yfinance`. Add Dependabot for pip and GitHub Actions.
 - Fail CI under 85% line coverage of `grok_catalyst_lab`.
-- Keep default pytest offline and add a separate live-contracts gate for yfinance scoring and public oEmbed.
+- Keep default pytest offline and add a separate live-contracts gate for yfinance scoring and public oEmbed. The `dev` extra includes the pinned yfinance package those offline contract tests import.
 - Document the scorecard database path `data/calls.db` beside the CLI default `.lab/calls.db`.
