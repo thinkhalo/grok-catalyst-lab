@@ -275,6 +275,100 @@ def test_rerun_repeats_logged_days_with_the_same_input_hash_and_is_kept_out_of_h
         store.close()
 
 
+def _write_nvda_prices(path):
+    dates = [f"2026-11-{day:02d}" for day in range(21, 31)]
+    path.write_text(
+        json.dumps(
+            {
+                "benchmark": "SPY",
+                "series": {
+                    "NVDA": [{"date": day, "close": 100.0 + i} for i, day in enumerate(dates)],
+                    "SPY": [{"date": day, "close": 100.0} for day in dates],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def test_partial_rerun_keeps_original_days_and_does_not_publish_a_consistency_rate(tmp_path, monkeypatch):
+    from grok_catalyst_lab.cli import _live_card, _live_meta
+
+    good = _SDK([_idea()], [f"https://x.com/i/status/{EARLY_POST}"])
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=good))
+    db = tmp_path / "c.db"
+    prices = tmp_path / "prices.json"
+    _write_nvda_prices(prices)
+    assert main(["radar", "backfill", "--from", "2026-11-19", "--to", "2026-11-23", "--db", str(db)]) == 0
+
+    class AbortAfterOne:
+        def __init__(self):
+            self.responses = self
+            self.n = 0
+
+        def create(self, **kwargs):
+            self.n += 1
+            if self.n == 1:
+                return good.create(**kwargs)
+            raise RuntimeError(
+                "Error code: 403 - Your team has either used all available credits or reached its monthly spending limit"
+            )
+
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=AbortAfterOne()))
+    monkeypatch.setattr("grok_catalyst_lab.cli.time.sleep", lambda _: None)
+    assert main(["radar", "backfill", "--rerun", "--from", "2026-11-19", "--to", "2026-11-23", "--max-scans", "3", "--db", str(db)]) == 1
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices)]) == 0
+
+    store = LabStore(db)
+    try:
+        assert store.scan_dates("backfill") == {"2026-11-19", "2026-11-20", "2026-11-23"}
+        assert len(store.scan_dates("rerun")) == 1
+        sample = store.rerun_sample()
+        assert sample is not None
+        assert sample["status"] == "incomplete"
+        assert len(sample["planned_dates"]) == 3
+        card = _live_card(store)
+        meta = _live_meta(store)
+        assert card.consistency is None
+        assert card.n_signals == 3
+        page = render_site(card, card, meta)
+    finally:
+        store.close()
+    live = page[page.index('id="live"') : page.index('id="fixture"')]
+    assert "rerun sample incomplete (1 of 3 days)" in live
+    assert "A partial sample is not published as a consistency rate" in live
+    assert "100.00% across" not in live
+
+
+def test_complete_rerun_sample_publishes_consistency_and_the_live_api_path(tmp_path, monkeypatch):
+    from grok_catalyst_lab.cli import _live_card, _live_meta
+
+    sdk = _SDK([_idea()], [f"https://x.com/i/status/{EARLY_POST}"])
+    monkeypatch.setattr("grok_catalyst_lab.cli.client_from_env", lambda: XaiClient("local-test-key", client=sdk))
+    db = tmp_path / "c.db"
+    prices = tmp_path / "prices.json"
+    _write_nvda_prices(prices)
+    assert main(["radar", "backfill", "--from", "2026-11-19", "--to", "2026-11-23", "--db", str(db)]) == 0
+    assert main(["radar", "backfill", "--rerun", "--from", "2026-11-19", "--to", "2026-11-23", "--max-scans", "3", "--db", str(db)]) == 0
+    assert main(["lab", "score", "--db", str(db), "--prices", str(prices)]) == 0
+
+    store = LabStore(db)
+    try:
+        sample = store.rerun_sample()
+        assert sample is not None
+        assert sample["status"] == "complete"
+        card = _live_card(store)
+        meta = _live_meta(store)
+        assert card.consistency == 1.0
+        assert card.repeated_groups == 3
+        page = render_site(card, card, meta)
+    finally:
+        store.close()
+    live = page[page.index('id="live"') : page.index('id="fixture"')]
+    assert "100.00% across 3 repeated ticker-days via live API rerun" in live
+    assert "rerun sample incomplete" not in live
+
+
 def test_direction_consistency_ignores_wording_and_counts_disagreement():
     from grok_catalyst_lab.scoring import direction_consistency
 

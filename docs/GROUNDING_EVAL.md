@@ -57,7 +57,7 @@ Fetched post text is held in memory only.
 `data/eval/grounding_grok-4.7_backfill.json` holds the 140 excerpts `grok-4.7` cited in this repo's
 14 backfill scans (xAI Responses API with `x_search`, 2026-11-09 to 2026-11-26), with post IDs, the
 lab's `match` or `mismatch` label for each, and the 8 percent figures that no cited post contained.
-It has no post text. Graders fetch it from X, so a deleted post becomes `unavailable`.
+It has no post text. Graders fetch it from X, so a deleted post becomes `unavailable`. A cited post ID listed in `data/takedowns.json` is dropped from this dataset, including that post ID and its excerpt, on the next scorecard rebuild.
 
 Baseline from a fresh run of the eval on 2026-12-05:
 

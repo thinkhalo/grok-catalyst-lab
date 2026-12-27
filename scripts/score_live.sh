@@ -12,6 +12,17 @@ START="$(python -c 'from datetime import date, timedelta; print((date.today() - 
 # End is today in UTC and exclusive, so only finished daily bars are used.
 END="$(python -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).date().isoformat())')"
 python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start "$START" --end "$END" --verify-posts
+python - << 'PY'
+from pathlib import Path
+from grok_catalyst_lab.takedowns import (
+    apply_takedowns_to_build_calls,
+    apply_takedowns_to_build_inputs,
+    apply_takedowns_to_eval,
+)
+apply_takedowns_to_eval(Path("data/eval/grounding_grok-4.7_backfill.json"))
+apply_takedowns_to_build_inputs(Path("data/build_inputs"))
+apply_takedowns_to_build_calls(Path("data/build_calls"))
+PY
 
 BUILD_ARGS=()
 if [ -f data/build.db ]; then

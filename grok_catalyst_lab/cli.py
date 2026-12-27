@@ -20,7 +20,8 @@ from grok_catalyst_lab.baseline import BaselineAdvisor
 from grok_catalyst_lab.build_mode import MODE, load_inputs, render_prompt, scan_from_calls, validate
 from grok_catalyst_lab.eval_grounding import grade, load_answers, load_posts, render_text
 from grok_catalyst_lab.grounding import Finding, check_all, load_corpus
-from grok_catalyst_lab.lookahead import audit_signal
+from grok_catalyst_lab.lookahead import audit_signal, post_id
+from grok_catalyst_lab.takedowns import apply_takedowns_to_store, load_takedown_ids
 from grok_catalyst_lab.models import IdeaBatch, Outcome
 from grok_catalyst_lab.schema import schema_for
 from grok_catalyst_lab.parsing import public_error
@@ -273,6 +274,14 @@ def _build(args: argparse.Namespace) -> int:
         return 0
     if not calls_path.exists():
         raise RuntimeError(f"no calls file at {calls_path}. The Grok Build agent writes it, see docs/GROK_BUILD_MODE.md")
+    if args.skip_if_logged and not args.dry_run:
+        store = LabStore(args.db)
+        try:
+            if store.has_scan(MODE, as_of):
+                print(f"{MODE} calls for {as_of} are already logged, skipped")
+                return 0
+        finally:
+            store.close()
     scan = scan_from_calls(inputs, calls_path.read_text(encoding="utf-8"), args.agent_model)
     errors, problems = validate(inputs, scan)
     for line in errors:
@@ -311,10 +320,18 @@ def _backfill(args: argparse.Namespace) -> int:
     client = client_from_env()
     store = LabStore(args.db)
     mode = "rerun" if args.rerun else "backfill"
+    planned: list[str] = []
     if args.rerun:
         base, existing = store.scan_dates("backfill"), store.scan_dates("rerun")
         todo = _spread([day for day in dates if day in base and day not in existing], args.max_scans)
         skipped = sum(1 for day in dates if day not in todo)
+        previous = store.rerun_sample()
+        planned_set = set(existing) | set(todo)
+        if previous:
+            planned_set |= set(previous["planned_dates"])
+        planned = sorted(planned_set)
+        if planned:
+            store.save_rerun_sample(planned, "running")
     else:
         done_dates = store.scan_dates("backfill")
         todo = [day for day in dates if day not in done_dates]
@@ -362,7 +379,15 @@ def _backfill(args: argparse.Namespace) -> int:
                 f"{mode} {as_of}: logged {len(ids)} call(s) [{summary}] "
                 f"window {scan.search_from}..{scan.search_to} cost ${cost / 1e10:.3f}"
             )
+        if args.rerun and planned:
+            finished = store.scan_dates("rerun")
+            status = "complete" if failed == 0 and set(planned) <= finished else "incomplete"
+            store.save_rerun_sample(planned, status)
     finally:
+        if args.rerun and planned:
+            sample = store.rerun_sample()
+            if sample and sample["status"] == "running":
+                store.save_rerun_sample(planned, "incomplete")
         store.close()
     print(f"{mode} done: {done} scanned, {skipped} skipped, {failed} failed, spend ${spent / 1e10:.2f}")
     return 1 if failed else 0
@@ -419,10 +444,11 @@ def _score(args: argparse.Namespace) -> int:
         else:
             book = PriceBook.from_json(args.prices)
         corpus = resolve_corpus(args.source, args.corpus)
-        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book))
+        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book), store.outcomes())
         findings = _grounding_findings(store, signals, corpus, args.verify_posts)
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
+        apply_takedowns_to_store(store, load_takedown_ids())
         card = build_scorecard(signals, store.outcomes(), findings, store.comparisons())
     finally:
         store.close()
@@ -451,7 +477,19 @@ def _live_card(store: LabStore):
     card = _card_for(store, {"live", "backfill"})
     reruns = [item for item in store.signals() if item.mode in {"backfill", "rerun"}]
     rate, groups = direction_consistency(reruns)
-    return replace(card, consistency=rate, repeated_groups=groups)
+    sample = store.rerun_sample()
+    rerun_dates = store.scan_dates("rerun")
+    planned = set(sample["planned_dates"]) if sample else set()
+    complete = bool(
+        sample
+        and sample["status"] == "complete"
+        and planned
+        and planned <= rerun_dates
+    )
+    if complete:
+        return replace(card, consistency=rate, repeated_groups=groups)
+    # A partial or unlabeled rerun mix is not a published consistency rate.
+    return replace(card, consistency=None, repeated_groups=0)
 
 
 def _card_for(store: LabStore, modes: set[str] | None):
@@ -479,6 +517,12 @@ def _report(args: argparse.Namespace) -> int:
                     if build_store.signals():
                         meta.by_mode["grok_build"] = _card_for(build_store, {MODE})
                         meta.build_scans = len(build_store.scans())
+                        build_collected = max((row["created_at"] for row in build_store.scans()), default=None)
+                        build_scored = max((row["scored_at"] for row in build_store.outcomes()), default=None)
+                        stamps = [item for item in (meta.last_collection_at, build_collected) if item]
+                        scores = [item for item in (meta.last_score_at, build_scored) if item]
+                        meta.last_collection_at = max(stamps) if stamps else None
+                        meta.last_score_at = max(scores) if scores else None
                 finally:
                     build_store.close()
             fixture_store = LabStore(args.fixture_db)
@@ -505,10 +549,17 @@ def _live_meta(store: LabStore) -> LiveMeta:
     backfill = [row for row in scans if row["mode"] == "backfill"]
     daily = [row for row in scans if row["mode"] == "live"]
     models = sorted({row["model"] for row in scans})
+    sample = store.rerun_sample()
+    rerun_dates = store.scan_dates("rerun")
+    planned_dates = list(sample["planned_dates"]) if sample else []
     return LiveMeta(
         backfill_scans=len(backfill),
         daily_scans=len(daily),
         rerun_scans=sum(1 for row in scans if row["mode"] == "rerun"),
+        rerun_sample_status=sample["status"] if sample else None,
+        rerun_planned=len(planned_dates),
+        rerun_completed=len(set(planned_dates) & rerun_dates) if planned_dates else len(rerun_dates),
+        consistency_path=sample["path"] if sample else None,
         backfill_first=min((row["as_of"] for row in backfill), default=None),
         backfill_last=max((row["as_of"] for row in backfill), default=None),
         daily_first=min((row["as_of"] for row in daily), default=None),
@@ -520,6 +571,8 @@ def _live_meta(store: LabStore) -> LiveMeta:
             "backfill": _card_for(store, {"backfill"}),
             "daily": _card_for(store, {"live"}),
         },
+        last_collection_at=max((row["created_at"] for row in scans), default=None),
+        last_score_at=max((row["scored_at"] for row in store.outcomes()), default=None),
     )
 
 
@@ -538,34 +591,53 @@ def _grounding_findings(store: LabStore, signals, corpus, verify_posts: bool) ->
     for row in _findings_for(store):
         stored.setdefault(row.signal_id, []).append(row)
     fetcher = PostFetcher()
+    dropped = load_takedown_ids()
+
+    def fetch(identifier: int) -> str | None:
+        if identifier in dropped:
+            return None
+        return fetcher.text(identifier)
+
     findings: list[Finding] = []
-    skipped = 0
     for signal in signals:
         if signal.mode == "fixture":
             findings.extend(check_all([signal], corpus))
             continue
         rows = stored.get(signal.id)
-        if rows and not any(row.status in _UNVERIFIED for row in rows):
+        cited_dropped = any(
+            citation.locator == "[dropped]"
+            or ((identifier := post_id(citation.locator)) is not None and identifier in dropped)
+            for citation in signal.citations
+        )
+        if rows and not cited_dropped and not any(row.status in _UNVERIFIED for row in rows):
             findings.extend(rows)
             continue
         try:
-            findings.extend(check_live_signal(signal, fetcher.text))
+            findings.extend(check_live_signal(signal, fetch))
         except FetchError as exc:
-            skipped += 1
-            print(f"verify: signal {signal.id} {signal.ticker} {signal.as_of} not checked this run ({exc})")
-            findings.extend(rows or [])
-    if skipped:
-        print(f"verify: {skipped} call(s) will be retried on the next scoring run")
+            raise FetchError(
+                f"quote-check failed for signal {signal.id} {signal.ticker} {signal.as_of}: {exc}"
+            ) from exc
     return findings
 
 
-def apply_lookahead_exclusions(signals, outcomes: list[Outcome]) -> list[Outcome]:
-    """A call that cites an X post dated after its as-of cutoff is not scored."""
+def apply_lookahead_exclusions(signals, outcomes: list[Outcome], previous=None) -> list[Outcome]:
+    """A call that cites an X post dated after its as-of cutoff is not scored.
+
+    A takedown may later replace that locator with [dropped]. The earlier
+    exclusion stays, so a redacted lookahead call cannot re-enter the hit rate.
+    """
     by_id = {signal.id: signal for signal in signals}
+    kept_excluded = {
+        int(row["signal_id"])
+        for row in (previous or [])
+        if row["status"] == "excluded_lookahead"
+    }
     result: list[Outcome] = []
     for outcome in outcomes:
         signal = by_id.get(outcome.signal_id)
-        if signal is not None and outcome.status != "abstain" and audit_signal(signal).cited_late > 0:
+        late = signal is not None and audit_signal(signal).cited_late > 0
+        if outcome.status != "abstain" and (late or outcome.signal_id in kept_excluded):
             result.append(Outcome(signal_id=outcome.signal_id, status="excluded_lookahead"))
         else:
             result.append(outcome)

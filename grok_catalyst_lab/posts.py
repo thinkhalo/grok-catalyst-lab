@@ -119,6 +119,16 @@ def check_live_signal(signal: StoredSignal, fetch: Callable[[int], str | None]) 
     findings: list[Finding] = []
     texts: list[str] = []
     for citation in signal.citations:
+        if citation.locator == "[dropped]":
+            findings.append(
+                Finding(
+                    signal.id,
+                    citation.source_id,
+                    "source_unavailable",
+                    "the cited post was dropped on a takedown request",
+                )
+            )
+            continue
         identifier = post_id(citation.locator)
         if identifier is None:
             if citation.locator in set(signal.tool_citation_urls):

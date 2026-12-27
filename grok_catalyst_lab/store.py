@@ -131,6 +131,32 @@ class LabStore:
         rows = self._conn.execute("SELECT DISTINCT as_of FROM signals WHERE mode = ?", (mode,)).fetchall()
         return {row[0] for row in rows}
 
+    def save_rerun_sample(self, planned_dates: list[str], status: str, path: str = "live API rerun") -> None:
+        self._conn.execute(
+            """
+            INSERT INTO rerun_sample (id, planned_dates_json, status, path, updated_at)
+            VALUES (1, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                planned_dates_json = excluded.planned_dates_json,
+                status = excluded.status,
+                path = excluded.path,
+                updated_at = excluded.updated_at
+            """,
+            (json.dumps(planned_dates), status, path, _now()),
+        )
+        self._conn.commit()
+
+    def rerun_sample(self) -> dict[str, Any] | None:
+        row = self._conn.execute("SELECT * FROM rerun_sample WHERE id = 1").fetchone()
+        if row is None:
+            return None
+        return {
+            "planned_dates": list(json.loads(row["planned_dates_json"])),
+            "status": row["status"],
+            "path": row["path"],
+            "updated_at": row["updated_at"],
+        }
+
     def add_comparison(self, signal_id: int, payload: dict[str, Any]) -> None:
         self._conn.execute(
             "INSERT INTO comparisons (signal_id, created_at, payload_json) VALUES (?, ?, ?)",
@@ -246,6 +272,13 @@ class LabStore:
                 signal_id INTEGER NOT NULL,
                 created_at TEXT NOT NULL,
                 payload_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS rerun_sample (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                planned_dates_json TEXT NOT NULL,
+                status TEXT NOT NULL,
+                path TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY,
