@@ -45,7 +45,7 @@ while [ "$attempt" -le 3 ]; do
 
   run_id=""
   for _ in $(seq 1 36); do
-    run_id="$(gh run list --repo "$repo" --workflow tests.yml --commit "$sha" --limit 5 --json databaseId,headSha --jq --arg sha "$sha" '[.[] | select(.headSha == $sha)][0].databaseId // empty')"
+    run_id="$(gh run list --repo "$repo" --workflow tests.yml --commit "$sha" --limit 5 --json databaseId --jq '.[0].databaseId // empty')"
     if [ -n "$run_id" ]; then
       break
     fi
