@@ -33,9 +33,9 @@
   <p class="banner">Two sections. <a href="#live">Live</a> is real Grok calls on a public demo watchlist, backfilled for past weekdays and then scanned daily. <a href="#fixture">Fixture</a> is invented data with seeded failures that proves the grounding checks work.</p>
   <p class="note">Not investment advice. This lab does not place orders and does not read an account. It scores research and eval calls on synthetic or public demo data. It is not a performance claim for a live book.</p>
 </header>
-<section id="live" data-last-score-at="2026-12-27T16:20:10+00:00">
+<section id="live" data-last-score-at="2026-12-28T22:05:23+00:00">
 <h2>Live: real Grok calls</h2>
-<ul class="metrics"><li><span>Last successful collection</span> <strong>2026-12-06 03:58 UTC</strong></li><li><span>Last successful score</span> <strong>2026-12-27 16:20 UTC</strong></li></ul>
+<ul class="metrics"><li><span>Last successful collection</span> <strong>2026-12-06 03:58 UTC</strong></li><li><span>Last successful score</span> <strong>2026-12-28 22:05 UTC</strong></li></ul>
 <p>75 calls on AAPL, MSFT, NVDA, BTC-USD and ETH-USD, from 14 backfill scans, one per weekday from 2026-11-09 to 2026-11-26. Model: grok-4.7. xAI spend so far: $9.42, as reported by the API (1096 X posts fetched).</p>
 <h3>How the backfill avoided lookahead</h3>
 <ol class="plain"><li>Each backfill scan ran with its own as-of date. X search was limited to posts from the seven days before that date and ended the day before it.</li><li>Web search was turned off for backfill, because it has no date filter.</li><li>The prompt gave the date and said to use only information before it, and not to fetch threads or replies, which can be dated later.</li><li>Audit: an X post ID encodes when the post was written, so every cited post is dated straight from its ID, independent of the model and the search tool. 138 of 138 cited X posts are dated before their scan&#x27;s cutoff. The search tool returned 935 X posts in total, 27 of them dated after the cutoff. 0 call(s) cited a post dated after their cutoff and are excluded from scoring.</li><li>Limit: the model's own memory cannot be date-limited, so it may recall events after an as-of date. Prices come from yfinance daily closes and are scored after the fact.</li></ol>
