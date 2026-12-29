@@ -115,15 +115,16 @@ class PriceBook:
             raise RuntimeError("price download returned no rows")
         closes = frame["Close"]
         series: dict[str, list[Bar]] = {}
+        batch_unlabeled = len(names) == 1
         for symbol in names:
             try:
-                series[symbol.upper()] = bars_from_closes(closes, symbol)
+                series[symbol.upper()] = bars_from_closes(closes, symbol, allow_unlabeled=batch_unlabeled)
             except RuntimeError:
                 series[symbol.upper()] = []
         for symbol in [name for name in names if not series[name.upper()]]:
             single = yf.download(symbol, start=start, end=end, auto_adjust=True, progress=False, threads=False)
             if not single.empty:
-                series[symbol.upper()] = bars_from_closes(single["Close"], symbol)
+                series[symbol.upper()] = bars_from_closes(single["Close"], symbol, allow_unlabeled=True)
         missing = [name for name in names if not series[name.upper()]]
         if missing:
             raise RuntimeError(f"price download returned no rows for {', '.join(missing)}")
@@ -234,28 +235,41 @@ def evaluate_all(signals: list[StoredSignal], book: PriceBook) -> list[Outcome]:
     return [evaluate(signal, book) for signal in signals]
 
 
-def close_column(closes: Any, symbol: str) -> Any:
+def _label_matches(label: Any, symbol: str) -> bool:
+    parts = label if isinstance(label, tuple) else (label,)
+    return symbol in parts or symbol.upper() in {str(part).upper() for part in parts}
+
+
+def _unlabeled(label: Any) -> bool:
+    parts = label if isinstance(label, tuple) else (label,)
+    names = {str(part).strip().upper() for part in parts}
+    return names <= {"", "CLOSE", "ADJ CLOSE", "ADJ_CLOSE"}
+
+
+def close_column(closes: Any, symbol: str, *, allow_unlabeled: bool = False) -> Any:
     """Pick one symbol's closes from a Series or a one-or-many-column frame.
 
-    yfinance keeps a column index even when only one ticker was requested, so
-    the choice follows the object that came back, not the number of names.
+    A batch response must name the requested symbol. An unlabeled series is
+    accepted only when the caller asked for one symbol.
     """
     columns = getattr(closes, "columns", None)
     if columns is None:
-        return closes
+        if allow_unlabeled:
+            return closes
+        raise RuntimeError(f"no close series for {symbol}")
     labels = list(columns)
     if symbol in labels:
         return closes[symbol]
     for label in labels:
-        if symbol in (label if isinstance(label, tuple) else (label,)):
+        if _label_matches(label, symbol):
             return closes[label]
-    if len(labels) == 1:
+    if allow_unlabeled and len(labels) == 1 and _unlabeled(labels[0]):
         return closes.iloc[:, 0]
     raise RuntimeError(f"no close series for {symbol}")
 
 
-def bars_from_closes(closes: Any, symbol: str) -> list[Bar]:
-    column = close_column(closes, symbol)
+def bars_from_closes(closes: Any, symbol: str, *, allow_unlabeled: bool = False) -> list[Bar]:
+    column = close_column(closes, symbol, allow_unlabeled=allow_unlabeled)
     bars: list[Bar] = []
     for stamp, value in column.dropna().items():
         when = stamp.date().isoformat() if hasattr(stamp, "date") else str(stamp)[:10]
