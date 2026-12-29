@@ -25,7 +25,7 @@ from grok_catalyst_lab.takedowns import apply_takedowns_to_store, load_takedown_
 from grok_catalyst_lab.models import IdeaBatch, Outcome
 from grok_catalyst_lab.schema import schema_for
 from grok_catalyst_lab.parsing import public_error
-from grok_catalyst_lab.paper import PriceBook, evaluate_all
+from grok_catalyst_lab.paper import PriceBook, evaluate_all, required_price_window
 from grok_catalyst_lab.posts import FetchError, PostFetcher, check_live_signal
 from grok_catalyst_lab.radar import (
     PACKAGE_FIXTURES,
@@ -433,18 +433,28 @@ def _score(args: argparse.Namespace) -> int:
         if not signals:
             raise RuntimeError("no calls logged yet. Run: python -m grok_catalyst_lab radar scan --fixture")
         if args.source == "yfinance":
-            if not args.start or not args.end:
-                raise RuntimeError("yfinance scoring needs --start and --end")
+            start, end = args.start, args.end
+            if not start or not end:
+                start, end = required_price_window(signals)
             book = PriceBook.from_yfinance(
                 [signal.ticker for signal in signals],
-                args.start,
-                args.end,
+                start,
+                end,
                 benchmark=args.benchmark,
             )
         else:
             book = PriceBook.from_json(args.prices)
         corpus = resolve_corpus(args.source, args.corpus)
-        outcomes = apply_lookahead_exclusions(signals, evaluate_all(signals, book), store.outcomes())
+        previous = store.outcomes()
+        outcomes = preserve_finalized_fills(evaluate_all(signals, book), previous)
+        outcomes = apply_lookahead_exclusions(signals, outcomes, previous)
+        truncated = [item for item in outcomes if item.status == "missing_early_history"]
+        if truncated:
+            ids = ", ".join(str(item.signal_id) for item in truncated)
+            raise RuntimeError(
+                "price history starts too late for signal(s) "
+                f"{ids}; stored outcomes were left unchanged"
+            )
         findings = _grounding_findings(store, signals, corpus, args.verify_posts)
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
@@ -619,6 +629,38 @@ def _grounding_findings(store: LabStore, signals, corpus, verify_posts: bool) ->
                 f"quote-check failed for signal {signal.id} {signal.ticker} {signal.as_of}: {exc}"
             ) from exc
     return findings
+
+
+def preserve_finalized_fills(outcomes: list[Outcome], previous=None) -> list[Outcome]:
+    """Keep a scored paper fill when a later refresh would move its window."""
+    prior = {int(row["signal_id"]): row for row in (previous or []) if row["status"] == "scored"}
+    kept: list[Outcome] = []
+    for outcome in outcomes:
+        row = prior.get(outcome.signal_id)
+        if row is None:
+            kept.append(outcome)
+            continue
+        kept.append(
+            Outcome(
+                signal_id=outcome.signal_id,
+                status="scored",
+                entry_date=row.get("entry_date"),
+                exit_date=row.get("exit_date"),
+                entry_price=row.get("entry_price"),
+                exit_price=row.get("exit_price"),
+                asset_return=row.get("asset_return"),
+                benchmark_return=row.get("benchmark_return"),
+                excess_return=row.get("excess_return"),
+                hit=row.get("hit"),
+                score_after=row.get("score_after"),
+                price_source=row.get("price_source"),
+                benchmark=row.get("benchmark"),
+                window_start=row.get("window_start"),
+                window_end=row.get("window_end"),
+                scoring_version=row.get("scoring_version"),
+            )
+        )
+    return kept
 
 
 def apply_lookahead_exclusions(signals, outcomes: list[Outcome], previous=None) -> list[Outcome]:

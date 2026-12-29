@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,12 @@ HOLD_BARS: dict[str, int] = {
     "swing": 3,
     "position": 5,
 }
+
+# Bump when paper-fill rules change so stored outcomes stay traceable.
+SCORING_VERSION = "paper-v2"
+# Extra calendar days before the oldest as-of so a weekend crypto entry still
+# has a prior benchmark close.
+BENCHMARK_LOOKBACK_DAYS = 7
 
 
 # NYSE full-day closures, for the estimated score date of a pending call.
@@ -64,6 +70,9 @@ class PriceBook:
     benchmark: str
     series: dict[str, list[Bar]] = field(default_factory=dict)
     disclaimer: str = ""
+    source: str = "fixture"
+    window_start: str | None = None
+    window_end: str | None = None
 
     def bars_after(self, symbol: str, as_of: str) -> list[Bar]:
         rows = self.series.get(symbol, [])
@@ -77,7 +86,19 @@ class PriceBook:
             bars = [Bar(date=str(row["date"]), close=float(row["close"])) for row in rows]
             series[str(symbol).upper()] = sorted(bars, key=lambda bar: bar.date)
         benchmark = str(payload.get("benchmark") or "BENCH").upper()
-        return cls(benchmark=benchmark, series=series, disclaimer=str(payload.get("disclaimer") or ""))
+        dates = [bar.date for rows in series.values() for bar in rows]
+        window_start = min(dates) if dates else None
+        window_end = None
+        if dates:
+            window_end = (date.fromisoformat(max(dates)) + timedelta(days=1)).isoformat()
+        return cls(
+            benchmark=benchmark,
+            series=series,
+            disclaimer=str(payload.get("disclaimer") or ""),
+            source="fixture",
+            window_start=window_start,
+            window_end=window_end,
+        )
 
     @classmethod
     def from_yfinance(cls, symbols: list[str], start: str, end: str, benchmark: str = "SPY") -> PriceBook:
@@ -106,21 +127,75 @@ class PriceBook:
         missing = [name for name in names if not series[name.upper()]]
         if missing:
             raise RuntimeError(f"price download returned no rows for {', '.join(missing)}")
-        return cls(benchmark=benchmark.upper(), series=series, disclaimer="Downloaded public closes.")
+        return cls(
+            benchmark=benchmark.upper(),
+            series=series,
+            disclaimer="Downloaded public closes.",
+            source="yfinance",
+            window_start=start,
+            window_end=end,
+        )
+
+
+def first_session_after(symbol: str, as_of: str) -> str:
+    """First session that can supply the entry close after ``as_of``."""
+    day = date.fromisoformat(as_of) + timedelta(days=1)
+    if is_crypto(symbol):
+        return day.isoformat()
+    while day.weekday() >= 5 or day.isoformat() in NYSE_HOLIDAYS:
+        day += timedelta(days=1)
+    return day.isoformat()
+
+
+def history_covers_entry(signal: StoredSignal, book: PriceBook) -> bool:
+    """True when the first available close after as-of is the real next session.
+
+    A rolling window that starts after the signal date makes the first remaining
+    close look like an entry. That later bar is missing early history, not a fill.
+    """
+    asset = book.bars_after(signal.ticker, signal.as_of)
+    if not asset:
+        return True
+    return asset[0].date <= first_session_after(signal.ticker, signal.as_of)
+
+
+def required_price_window(signals: list[StoredSignal], today: date | None = None) -> tuple[str, str]:
+    """Start and exclusive end dates covering every call, plus prior benchmark bars."""
+    end = (today or datetime.now(timezone.utc).date()).isoformat()
+    if not signals:
+        start = (date.fromisoformat(end) - timedelta(days=150)).isoformat()
+        return start, end
+    oldest = min(date.fromisoformat(signal.as_of) for signal in signals)
+    start = (oldest - timedelta(days=BENCHMARK_LOOKBACK_DAYS)).isoformat()
+    return start, end
+
+
+def _stamp(outcome: Outcome, book: PriceBook) -> Outcome:
+    outcome.price_source = book.source
+    outcome.benchmark = book.benchmark
+    outcome.window_start = book.window_start
+    outcome.window_end = book.window_end
+    outcome.scoring_version = SCORING_VERSION
+    return outcome
 
 
 def evaluate(signal: StoredSignal, book: PriceBook) -> Outcome:
     if signal.direction == "flat":
-        return Outcome(signal_id=signal.id, status="abstain")
+        return _stamp(Outcome(signal_id=signal.id, status="abstain"), book)
     hold = HOLD_BARS.get(signal.horizon)
     if hold is None:
-        return Outcome(signal_id=signal.id, status="bad_horizon")
+        return _stamp(Outcome(signal_id=signal.id, status="bad_horizon"), book)
     asset = book.bars_after(signal.ticker, signal.as_of)
+    if asset and not history_covers_entry(signal, book):
+        return _stamp(Outcome(signal_id=signal.id, status="missing_early_history"), book)
     if len(asset) <= hold:
-        return Outcome(
-            signal_id=signal.id,
-            status="insufficient_history",
-            score_after=expected_score_date(signal.ticker, signal.as_of, asset, hold),
+        return _stamp(
+            Outcome(
+                signal_id=signal.id,
+                status="insufficient_history",
+                score_after=expected_score_date(signal.ticker, signal.as_of, asset, hold),
+            ),
+            book,
         )
     entry = asset[0]
     exit_bar = asset[hold]
@@ -128,27 +203,30 @@ def evaluate(signal: StoredSignal, book: PriceBook) -> Outcome:
     bench_entry = mark_on_or_before(bench_bars, entry.date)
     bench_exit = mark_on_or_before(bench_bars, exit_bar.date)
     if bench_entry is None or bench_exit is None:
-        return Outcome(signal_id=signal.id, status="unaligned_benchmark")
+        return _stamp(Outcome(signal_id=signal.id, status="unaligned_benchmark"), book)
     if entry.close <= 0 or bench_entry.close <= 0:
-        return Outcome(signal_id=signal.id, status="bad_price")
+        return _stamp(Outcome(signal_id=signal.id, status="bad_price"), book)
     if signal.direction == "short":
         asset_return = (entry.close - exit_bar.close) / entry.close
     else:
         asset_return = (exit_bar.close - entry.close) / entry.close
     benchmark_return = (bench_exit.close - bench_entry.close) / bench_entry.close
     hit = 1 if asset_return > 0 else 0
-    return Outcome(
-        signal_id=signal.id,
-        status="scored",
-        entry_date=entry.date,
-        exit_date=exit_bar.date,
-        entry_price=entry.close,
-        exit_price=exit_bar.close,
-        asset_return=asset_return,
-        benchmark_return=benchmark_return,
-        excess_return=asset_return - benchmark_return,
-        hit=hit,
-        score_after=exit_bar.date,
+    return _stamp(
+        Outcome(
+            signal_id=signal.id,
+            status="scored",
+            entry_date=entry.date,
+            exit_date=exit_bar.date,
+            entry_price=entry.close,
+            exit_price=exit_bar.close,
+            asset_return=asset_return,
+            benchmark_return=benchmark_return,
+            excess_return=asset_return - benchmark_return,
+            hit=hit,
+            score_after=exit_bar.date,
+        ),
+        book,
     )
 
 

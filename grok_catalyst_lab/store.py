@@ -171,8 +171,9 @@ class LabStore:
                 """
                 INSERT INTO outcomes (
                     signal_id, status, entry_date, exit_date, entry_price, exit_price,
-                    asset_return, benchmark_return, excess_return, hit, scored_at, score_after
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    asset_return, benchmark_return, excess_return, hit, scored_at, score_after,
+                    price_source, benchmark, window_start, window_end, scoring_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     outcome.signal_id,
@@ -187,6 +188,11 @@ class LabStore:
                     outcome.hit,
                     _now(),
                     outcome.score_after,
+                    outcome.price_source,
+                    outcome.benchmark,
+                    outcome.window_start,
+                    outcome.window_end,
+                    outcome.scoring_version,
                 ),
             )
         self._conn.commit()
@@ -300,6 +306,9 @@ class LabStore:
         columns = {row[1] for row in self._conn.execute("PRAGMA table_info(outcomes)")}
         if "score_after" not in columns:
             self._conn.execute("ALTER TABLE outcomes ADD COLUMN score_after TEXT")
+        for column in ("price_source", "benchmark", "window_start", "window_end", "scoring_version"):
+            if column not in columns:
+                self._conn.execute(f"ALTER TABLE outcomes ADD COLUMN {column} TEXT")
         self._conn.commit()
 
 
