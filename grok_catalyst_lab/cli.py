@@ -526,14 +526,14 @@ def _report(args: argparse.Namespace) -> int:
                 build_store = LabStore(args.build_db)
                 try:
                     if build_store.signals():
-                        meta.by_mode["grok_build"] = _card_for(build_store, {MODE})
+                        build_card = _card_for(build_store, {MODE})
+                        meta.by_mode["grok_build"] = build_card
                         meta.build_scans = len(build_store.scans())
-                        build_collected = max((row["created_at"] for row in build_store.scans()), default=None)
-                        build_scored = max((row["scored_at"] for row in build_store.outcomes()), default=None)
-                        stamps = [item for item in (meta.last_collection_at, build_collected) if item]
-                        scores = [item for item in (meta.last_score_at, build_scored) if item]
-                        meta.last_collection_at = max(stamps) if stamps else None
-                        meta.last_score_at = max(scores) if scores else None
+                        meta.build_calls = build_card.n_signals
+                        meta.build_collection_at = max((row["created_at"] for row in build_store.scans()), default=None)
+                        if meta.build_collection_at is None:
+                            meta.build_collection_at = max((item.created_at for item in build_store.signals()), default=None)
+                        meta.build_score_at = max((row["scored_at"] for row in build_store.outcomes()), default=None)
                 finally:
                     build_store.close()
             fixture_store = LabStore(args.fixture_db)
@@ -555,14 +555,30 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _mode_score_at(store: LabStore, modes: set[str]) -> str | None:
+    ids = {item.id for item in store.signals() if item.mode in modes}
+    stamps = [row["scored_at"] for row in store.outcomes() if int(row["signal_id"]) in ids]
+    return max(stamps) if stamps else None
+
+
 def _live_meta(store: LabStore) -> LiveMeta:
     scans = [row for row in store.scans() if row["mode"] in ("live", "backfill", "rerun")]
     backfill = [row for row in scans if row["mode"] == "backfill"]
     daily = [row for row in scans if row["mode"] == "live"]
-    models = sorted({row["model"] for row in scans})
+    signals = store.signals()
+    daily_signals = [item for item in signals if item.mode == "live"]
+    backfill_signals = [item for item in signals if item.mode == "backfill"]
+    models = sorted({row["model"] for row in scans} | {item.model for item in daily_signals + backfill_signals})
     sample = store.rerun_sample()
     rerun_dates = store.scan_dates("rerun")
     planned_dates = list(sample["planned_dates"]) if sample else []
+    daily_card = _card_for(store, {"live"})
+    backfill_card = _card_for(store, {"backfill"})
+    daily_collection = max((row["created_at"] for row in daily), default=None)
+    backfill_collection = max((row["created_at"] for row in backfill), default=None)
+    daily_score = _mode_score_at(store, {"live"})
+    backfill_score = _mode_score_at(store, {"backfill"})
+    api_scores = [item for item in (daily_score, backfill_score) if item]
     return LiveMeta(
         backfill_scans=len(backfill),
         daily_scans=len(daily),
@@ -571,19 +587,25 @@ def _live_meta(store: LabStore) -> LiveMeta:
         rerun_planned=len(planned_dates),
         rerun_completed=len(set(planned_dates) & rerun_dates) if planned_dates else len(rerun_dates),
         consistency_path=sample["path"] if sample else None,
-        backfill_first=min((row["as_of"] for row in backfill), default=None),
-        backfill_last=max((row["as_of"] for row in backfill), default=None),
-        daily_first=min((row["as_of"] for row in daily), default=None),
-        daily_last=max((row["as_of"] for row in daily), default=None),
+        backfill_first=min((row["as_of"] for row in backfill), default=min((item.as_of for item in backfill_signals), default=None)),
+        backfill_last=max((row["as_of"] for row in backfill), default=max((item.as_of for item in backfill_signals), default=None)),
+        daily_first=min((row["as_of"] for row in daily), default=min((item.as_of for item in daily_signals), default=None)),
+        daily_last=max((row["as_of"] for row in daily), default=max((item.as_of for item in daily_signals), default=None)),
         cost_usd=sum(int(row["cost_ticks"]) for row in scans) / 1e10,
         posts_fetched=sum(int(row["x_posts_fetched"]) for row in scans),
         models=models,
         by_mode={
-            "backfill": _card_for(store, {"backfill"}),
-            "daily": _card_for(store, {"live"}),
+            "backfill": backfill_card,
+            "daily": daily_card,
         },
-        last_collection_at=max((row["created_at"] for row in scans), default=None),
-        last_score_at=max((row["scored_at"] for row in store.outcomes()), default=None),
+        last_collection_at=daily_collection,
+        last_score_at=max(api_scores) if api_scores else None,
+        daily_collection_at=daily_collection,
+        daily_score_at=daily_score,
+        backfill_collection_at=backfill_collection,
+        backfill_score_at=backfill_score,
+        daily_calls=daily_card.n_signals,
+        backfill_calls=backfill_card.n_signals,
     )
 
 

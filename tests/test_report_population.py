@@ -160,8 +160,8 @@ def test_disagreeing_rerun_does_not_change_performance_totals(tmp_path, monkeypa
     live_before = before_pages[before_pages.index('id="live"') : before_pages.index('id="fixture"')]
     live_after = after_pages.read_text(encoding="utf-8")
     live_after = live_after[live_after.index('id="live"') : live_after.index('id="fixture"')]
-    assert f"{before_card.n_signals} calls" in live_before
-    assert f"{after_card.n_signals} calls" in live_after
+    assert f"{before_card.n_signals} API calls" in live_before
+    assert f"{after_card.n_signals} API calls" in live_after
     assert after_card.consistency == 0.0
     assert all(item.mode != "rerun" for item in select_performance_signals(signals))
 

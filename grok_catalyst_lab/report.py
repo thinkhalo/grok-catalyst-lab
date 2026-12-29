@@ -20,6 +20,8 @@ def render_markdown(card: Scorecard) -> str:
         "",
         DISCLAIMER,
         "",
+        "Paper-only results. Simulated fills place no orders and read no account.",
+        "",
         "## Coverage",
         "",
         f"- Signals logged: {card.n_signals}",
@@ -35,7 +37,9 @@ def render_markdown(card: Scorecard) -> str:
         f"- Average excess return: {_pct(card.avg_excess)}",
         "",
         "Equal weight per scored call. A short call's return is the drop in price. "
-        "The benchmark close for each entry and exit date is the latest benchmark close on or before that date.",
+        "The benchmark close for each entry and exit date is the latest benchmark close on or before that date. "
+        "Paper fills omit commissions, spread, borrow, funding, and slippage. Neighboring windows overlap, "
+        "and a small sample is not a performance claim.",
         "",
         "## Calibration",
         "",
@@ -246,6 +250,7 @@ def render_html(card: Scorecard, *, notice: str | None = None) -> str:
   <p class="crumb"><a href="{esc(REPO_URL)}">Grok Catalyst Lab</a> on GitHub</p>
   <h1>Trade-call quality report</h1>
   {notice_html}<p class="note">{esc(DISCLAIMER)}</p>
+  <p class="note">Paper-only results. Simulated fills place no orders and read no account.</p>
 </header>
 <section>
   <h2>Coverage</h2>
@@ -254,7 +259,7 @@ def render_html(card: Scorecard, *, notice: str | None = None) -> str:
 <section>
   <h2>Hit rate and return versus benchmark</h2>
   {returns}
-  <p>Equal weight per scored call. A short call's return is the drop in price. The benchmark close for each entry and exit date is the latest benchmark close on or before that date.</p>
+  <p>Equal weight per scored call. A short call's return is the drop in price. The benchmark close for each entry and exit date is the latest benchmark close on or before that date. Paper fills omit commissions, spread, borrow, funding, and slippage. Neighboring windows overlap, and a small sample is not a performance claim.</p>
 </section>
 <section>
   <h2>Calibration</h2>

@@ -36,6 +36,15 @@ class LiveMeta:
     by_mode: dict[str, Scorecard] = field(default_factory=dict)
     last_collection_at: str | None = None
     last_score_at: str | None = None
+    daily_collection_at: str | None = None
+    daily_score_at: str | None = None
+    backfill_collection_at: str | None = None
+    backfill_score_at: str | None = None
+    build_collection_at: str | None = None
+    build_score_at: str | None = None
+    daily_calls: int = 0
+    backfill_calls: int = 0
+    build_calls: int = 0
     rerun_sample_status: str | None = None
     rerun_planned: int = 0
     rerun_completed: int = 0
@@ -222,12 +231,32 @@ def _overlap_text(card: Scorecard) -> str:
     )
 
 
+def _source_span(label: str, scans: int, first: str | None, last: str | None, calls: int) -> str | None:
+    if calls == 0 and scans == 0:
+        return None
+    if scans == 0:
+        return f"{calls} {label} call{'s' if calls != 1 else ''} (scan count unknown, dates unknown)"
+    if first is None or last is None:
+        dates = "dates unknown"
+    elif first == last:
+        dates = first
+    else:
+        dates = f"{first} to {last}"
+    scan_word = "scan" if scans == 1 else "scans"
+    return f"{scans} {label} {scan_word} ({dates})"
+
+
 def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     models = ", ".join(meta.models) or "grok"
     stamp = meta.last_score_at or ""
+    daily_calls = meta.daily_calls or (meta.by_mode.get("daily").n_signals if meta.by_mode.get("daily") else 0)
+    backfill_calls = meta.backfill_calls or (meta.by_mode.get("backfill").n_signals if meta.by_mode.get("backfill") else 0)
+    build_card = meta.by_mode.get("grok_build")
+    build_calls = meta.build_calls or (build_card.n_signals if build_card else 0)
     parts: list[str] = [
         f'<section id="live" data-last-score-at="{_esc(stamp)}">',
-        "<h2>Live: real Grok calls</h2>",
+        "<h2>Paper evaluation of real model calls</h2>",
+        '<p class="note">Paper-only results. No orders are placed and no account is read. These simulated fills are not a live book.</p>',
     ]
     banner = _stale_banner(meta)
     if banner:
@@ -235,31 +264,31 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     parts.append(
         _list(
             [
-                ("Last successful collection", _format_stamp(meta.last_collection_at)),
-                ("Last successful score", _format_stamp(meta.last_score_at)),
+                ("Daily API collection", _format_stamp(meta.daily_collection_at or meta.last_collection_at)),
+                ("Daily API score", _format_stamp(meta.daily_score_at or meta.last_score_at)),
+                ("Backfill collection", _format_stamp(meta.backfill_collection_at)),
+                ("Backfill score", _format_stamp(meta.backfill_score_at)),
+                ("Grok Build collection", _format_stamp(meta.build_collection_at)),
+                ("Grok Build score", _format_stamp(meta.build_score_at)),
             ]
         )
     )
     spans = []
-    if meta.backfill_scans == 1:
-        spans.append(f"1 backfill scan ({meta.backfill_first})")
-    elif meta.backfill_scans:
-        spans.append(
-            f"{meta.backfill_scans} backfill scans, one per weekday from {meta.backfill_first} to {meta.backfill_last}"
-        )
+    backfill_span = _source_span("backfill", meta.backfill_scans, meta.backfill_first, meta.backfill_last, backfill_calls)
+    daily_span = _source_span("daily", meta.daily_scans, meta.daily_first, meta.daily_last, daily_calls)
+    if backfill_span:
+        spans.append(backfill_span)
     if meta.rerun_scans:
         spans.append(f"{meta.rerun_scans} repeat scans of backfill days, used only for rerun consistency")
-    if meta.daily_scans:
-        span = (
-            meta.daily_first
-            if meta.daily_first == meta.daily_last
-            else f"{meta.daily_first} to {meta.daily_last}"
-        )
-        spans.append(f"{meta.daily_scans} daily scan{'s' if meta.daily_scans != 1 else ''} ({span})")
+    if daily_span:
+        spans.append(daily_span)
+    api_calls = card.n_signals
     summary = (
-        f"{card.n_signals} calls on {LIVE_WATCHLIST}, from " + " and ".join(spans or ["no scans yet"]) + f". Model: {models}. "
+        f"{api_calls} API calls on {LIVE_WATCHLIST}, from " + " and ".join(spans or ["no scans yet"]) + f". Model: {models}. "
         f"xAI spend so far: ${meta.cost_usd:.2f}, as reported by the API ({meta.posts_fetched} X posts fetched)."
     )
+    if build_calls:
+        summary += f" {build_calls} Grok Build calls are shown separately and are not in the API totals."
     parts.append(f"<p>{_esc(summary)}</p>")
 
     parts.append("<h3>How the backfill avoided lookahead</h3>")
@@ -309,7 +338,7 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
         "symbol. Crypto trades weekends while SPY does not, and the paper fill uses the latest SPY close on or "
         "before the asset date. Paper fills use daily closes and ignore commissions, spread, borrow, funding, and "
         "slippage. They are not a live-book P&amp;L. A hit is the sign of the paper return over the eval window, "
-        "not a filled order.</p>"
+        "not a filled order. Neighboring swing windows overlap, and a small sample is not a performance claim.</p>"
     )
     parts.append("<h3>Equity and crypto, reported separately</h3>")
     parts.append(
@@ -592,7 +621,7 @@ def render_site(live: Scorecard, fixture: Scorecard, meta: LiveMeta) -> str:
 <header>
   <p class="crumb"><a href="{_esc(REPO_URL)}">Grok Catalyst Lab</a> on GitHub</p>
   <h1>Trade-call quality scorecard</h1>
-  <p class="banner"><a href="#live">Live</a> includes historical backfills and calls collected from a public demo watchlist. Check the collection date below to see when new calls last came in. A scoring run can update prices for older calls without adding any new ones. The <a href="#fixture">fixture</a> uses invented examples to test the grounding checks.</p>
+  <p class="banner">Paper evaluation of real model calls includes historical backfills and calls collected from a public demo watchlist. Check the collection date below to see when new calls last came in. A scoring run can update prices for older calls without adding any new ones. The <a href="#fixture">fixture</a> uses invented examples to test the grounding checks.</p>
   <p class="note">{_esc(DISCLAIMER)}</p>
 </header>
 {_live_section(live, meta)}
