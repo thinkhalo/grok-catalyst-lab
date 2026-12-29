@@ -150,11 +150,14 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Offline. Logs the invented fixture, then scores it.
-python -m grok_catalyst_lab radar scan --fixture --advise --db .lab/calls.db
-# Repeat the scan before scoring if you want the consistency metric.
-python -m grok_catalyst_lab lab score --db .lab/calls.db
-python -m grok_catalyst_lab lab report --db .lab/calls.db --out examples/sample_report.md
+# Offline. Creates every input it needs and writes to a disposable directory.
+OUT="$(mktemp -d)"
+python -m grok_catalyst_lab radar scan --fixture --advise --db "$OUT/fixture.db"
+# Optional second fixture pass. Repeating the scan doubles counts and keeps the same rates.
+python -m grok_catalyst_lab radar scan --fixture --advise --db "$OUT/fixture.db"
+python -m grok_catalyst_lab lab score --db "$OUT/fixture.db"
+python -m grok_catalyst_lab lab report --db "$OUT/fixture.db" --out "$OUT/sample_report.md"
+python -m grok_catalyst_lab lab report --db "$OUT/fixture.db" --html --out "$OUT/sample_report.html"
 ```
 
 Python 3.11 or newer. `pip install -e ".[dev]"` installs pytest and the pinned yfinance package used by the offline price-contract tests. `pip install -e ".[prices]"` installs yfinance for public closes. The fixture path still runs with neither an xAI key nor a price download.
@@ -193,11 +196,18 @@ The 6 Dec daily calls are scored. Live pending is 0. Swing calls are entered at 
 
 Commands for the same flow (the Grok Build path is `radar build`, see above):
 
+Optional live workflow. These commands spend credits or download public prices. They are separate from the offline example above. Do not run them to reproduce the fixture report.
+
 ```bash
-python -m grok_catalyst_lab radar backfill --from 2026-11-09 --to 2026-12-01
-python -m grok_catalyst_lab radar backfill --rerun --from 2026-11-09 --to 2026-12-04 --max-scans 6
-python -m grok_catalyst_lab lab score --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
-python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db fixture.db --html --out docs/index.html
+python -m grok_catalyst_lab radar backfill --from 2026-11-09 --to 2026-12-01 --db data/calls.db
+python -m grok_catalyst_lab radar backfill --rerun --from 2026-11-09 --to 2026-12-04 --max-scans 6 --db data/calls.db
+python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start 2026-10-01 --end 2026-12-06 --verify-posts
+# Build the fixture section from its own scored database, then write a disposable page.
+LIVE_OUT="$(mktemp -d)"
+python -m grok_catalyst_lab radar scan --fixture --advise --db "$LIVE_OUT/fixture.db"
+python -m grok_catalyst_lab radar scan --fixture --advise --db "$LIVE_OUT/fixture.db"
+python -m grok_catalyst_lab lab score --db "$LIVE_OUT/fixture.db"
+python -m grok_catalyst_lab lab report --db data/calls.db --fixture-db "$LIVE_OUT/fixture.db" --html --out "$LIVE_OUT/index.html"
 ```
 
 ## Findings and open eval
