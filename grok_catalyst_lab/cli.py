@@ -433,9 +433,9 @@ def _score(args: argparse.Namespace) -> int:
         if not signals:
             raise RuntimeError("no calls logged yet. Run: python -m grok_catalyst_lab radar scan --fixture")
         if args.source == "yfinance":
-            start, end = args.start, args.end
-            if not start or not end:
-                start, end = required_price_window(signals)
+            derived_start, derived_end = required_price_window(signals)
+            start = args.start or derived_start
+            end = args.end or derived_end
             book = PriceBook.from_yfinance(
                 [signal.ticker for signal in signals],
                 start,

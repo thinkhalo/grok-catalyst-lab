@@ -33,17 +33,67 @@ SCORING_VERSION = "paper-v2"
 BENCHMARK_LOOKBACK_DAYS = 7
 
 
-# NYSE full-day closures, for the estimated score date of a pending call.
-NYSE_HOLIDAYS: frozenset[str] = frozenset(
-    {
-        "2026-11-26",
-        "2026-12-25",
-        "2027-01-01",
-        "2027-01-18",
-        "2027-02-15",
-        "2027-03-26",
-    }
-)
+def _easter_sunday(year: int) -> date:
+    """Anonymous Gregorian algorithm. Used only for Good Friday."""
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    ell = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * ell) // 451
+    month = (h + ell - 7 * m + 114) // 31
+    day = ((h + ell - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def _observed_fixed_holiday(day: date) -> date:
+    if day.weekday() == 5:
+        return day - timedelta(days=1)
+    if day.weekday() == 6:
+        return day + timedelta(days=1)
+    return day
+
+
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
+    first = date(year, month, 1)
+    shift = (weekday - first.weekday()) % 7
+    return first + timedelta(days=shift + 7 * (n - 1))
+
+
+def _last_weekday(year: int, month: int, weekday: int) -> date:
+    if month == 12:
+        last = date(year + 1, 1, 1) - timedelta(days=1)
+    else:
+        last = date(year, month + 1, 1) - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def nyse_full_day_closures(start_year: int = 1990, end_year: int = 2040) -> frozenset[str]:
+    """NYSE full-day closures from weekday rules, including observed dates."""
+    holidays: set[str] = set()
+    for year in range(start_year, end_year + 1):
+        holidays.add(_observed_fixed_holiday(date(year, 1, 1)).isoformat())
+        holidays.add(_nth_weekday(year, 1, 0, 3).isoformat())
+        holidays.add(_nth_weekday(year, 2, 0, 3).isoformat())
+        holidays.add((_easter_sunday(year) - timedelta(days=2)).isoformat())
+        holidays.add(_last_weekday(year, 5, 0).isoformat())
+        if year >= 2022:
+            holidays.add(_observed_fixed_holiday(date(year, 6, 19)).isoformat())
+        holidays.add(_observed_fixed_holiday(date(year, 7, 4)).isoformat())
+        holidays.add(_nth_weekday(year, 9, 0, 1).isoformat())
+        holidays.add(_nth_weekday(year, 11, 3, 4).isoformat())
+        holidays.add(_observed_fixed_holiday(date(year, 12, 25)).isoformat())
+    return frozenset(holidays)
+
+
+# Full-day NYSE closures for entry checks, pending dates, and scorecard session counts.
+NYSE_HOLIDAYS: frozenset[str] = nyse_full_day_closures()
 
 
 def is_crypto(symbol: str) -> bool:

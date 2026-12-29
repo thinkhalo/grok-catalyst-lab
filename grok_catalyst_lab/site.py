@@ -264,8 +264,8 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
     parts.append(
         _list(
             [
-                ("Daily API collection", _format_stamp(meta.daily_collection_at or meta.last_collection_at)),
-                ("Daily API score", _format_stamp(meta.daily_score_at or meta.last_score_at)),
+                ("Daily API collection", _format_stamp(meta.daily_collection_at)),
+                ("Daily API score", _format_stamp(meta.daily_score_at)),
                 ("Backfill collection", _format_stamp(meta.backfill_collection_at)),
                 ("Backfill score", _format_stamp(meta.backfill_score_at)),
                 ("Grok Build collection", _format_stamp(meta.build_collection_at)),

@@ -277,6 +277,8 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
     fresh = LiveMeta(
         last_collection_at="2026-12-26T12:00:00+00:00",
         last_score_at="2026-12-26T22:00:00+00:00",
+        daily_collection_at="2026-12-26T12:00:00+00:00",
+        daily_score_at="2026-12-26T22:00:00+00:00",
         by_mode={"backfill": card, "daily": card, "grok_build": card},
     )
     page = render_site(card, card, fresh)
