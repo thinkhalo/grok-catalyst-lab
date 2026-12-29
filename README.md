@@ -9,7 +9,7 @@ Not investment advice. This lab does not place orders and does not read an accou
 
 Fixture mode runs with no API key. Live mode needs only `XAI_API_KEY`.
 
-[See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). A stale banner on that page means the published scorecard is behind the scoring cadence.
+[See the scorecard](https://thinkhalo.github.io/grok-catalyst-lab/). For new calls, check **Last successful collection**. The score date can move ahead while collection is paused. The stale banner tracks scoring only.
 
 Status, 2026-12-27: 75 live API calls are logged. The 6 Dec daily calls are scored, so live pending is 0. The xAI API account is out of credits, so the weekday API scan is failing until it is topped up. A second path, a Grok Build agent writing calls from saved X posts, has its first day scored, and its daily automation is ready but not switched on.
 
