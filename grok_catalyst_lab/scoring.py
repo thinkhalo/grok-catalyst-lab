@@ -222,11 +222,43 @@ def _consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
     return sum(rates) / len(rates), len(repeated)
 
 
-def direction_consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
-    """Share of repeated scans of the same day that agree on the call's direction.
+def select_performance_signals(signals: list[StoredSignal]) -> list[StoredSignal]:
+    """Calls that belong in performance totals.
 
-    Live theses are free text, so two runs never match word for word. The direction
-    is the part a trader acts on, so that is what is compared.
+    Fixture-only and Grok Build-only databases keep their own rows. Mixed API
+    logs keep live and backfill calls. Reruns never enter hit rate or returns.
+    """
+    modes = {signal.mode for signal in signals}
+    if not signals:
+        return []
+    if modes <= {"fixture"}:
+        return [signal for signal in signals if signal.mode == "fixture"]
+    if modes <= {"grok_build"}:
+        return [signal for signal in signals if signal.mode == "grok_build"]
+    return [signal for signal in signals if signal.mode in {"live", "backfill"}]
+
+
+def direction_consistency(signals: list[StoredSignal]) -> tuple[float | None, int]:
+    """Exact direction agreement on matched ticker-days.
+
+    Live theses are free text, so two runs never match word for word. A group
+    scores 100% only when every repeated direction is the same, and 0% when any
+    direction differs. The denominator is the number of repeated ticker-days.
+    """
+    groups: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for signal in signals:
+        groups[(signal.input_hash, signal.ticker)].append(signal.direction)
+    repeated = [values for values in groups.values() if len(values) >= 2]
+    if not repeated:
+        return None, 0
+    rates = [1.0 if len(set(values)) == 1 else 0.0 for values in repeated]
+    return sum(rates) / len(rates), len(repeated)
+
+
+def modal_direction_share(signals: list[StoredSignal]) -> tuple[float | None, int]:
+    """Most common direction's share of each repeated ticker-day.
+
+    Kept apart from exact agreement. The denominator is the repeated-group count.
     """
     groups: dict[tuple[str, str], list[str]] = defaultdict(list)
     for signal in signals:

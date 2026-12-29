@@ -277,14 +277,17 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
     fresh = LiveMeta(
         last_collection_at="2026-12-26T12:00:00+00:00",
         last_score_at="2026-12-26T22:00:00+00:00",
+        daily_collection_at="2026-12-26T12:00:00+00:00",
+        daily_score_at="2026-12-26T22:00:00+00:00",
         by_mode={"backfill": card, "daily": card, "grok_build": card},
     )
     page = render_site(card, card, fresh)
     live = page[page.index('id="live"') : page.index('id="fixture"')]
     fixture = page[page.index('id="fixture"') :]
-    assert "Last successful collection" in live
+    assert "Daily API collection" in live
     assert "2026-12-26 12:00 UTC" in live
-    assert "Last successful score" in live
+    assert "Daily API score" in live
+    assert "Paper evaluation of real model calls" in live
     assert "Equity (AAPL, MSFT, NVDA)" in live
     assert "Crypto (BTC-USD, ETH-USD)" in live
     assert "ignore commissions, spread, borrow, funding, and slippage" in live
@@ -295,7 +298,7 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
     assert "Grok Build overlap" in live
     assert "simple interval on call rows" in live
     assert "This published scorecard is stale" not in live
-    assert "Last successful collection" not in fixture
+    assert "Daily API collection" not in fixture
 
     unknown = render_site(card, card, LiveMeta())
     assert "last scan time unknown" in unknown

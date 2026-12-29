@@ -376,5 +376,5 @@ def test_direction_consistency_ignores_wording_and_counts_disagreement():
         return SimpleNamespace(input_hash="h", ticker="NVDA", direction=direction, thesis=thesis, id=n)
 
     assert direction_consistency([sig("long", "a", 1), sig("long", "b", 2)]) == (1.0, 1)
-    assert direction_consistency([sig("long", "a", 1), sig("short", "b", 2)]) == (0.5, 1)
+    assert direction_consistency([sig("long", "a", 1), sig("short", "b", 2)]) == (0.0, 1)
     assert direction_consistency([sig("long", "a", 1)]) == (None, 0)

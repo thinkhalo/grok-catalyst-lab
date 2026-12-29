@@ -138,3 +138,8 @@ class Outcome:
     excess_return: float | None = None
     hit: int | None = None
     score_after: str | None = None
+    price_source: str | None = None
+    benchmark: str | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    scoring_version: str | None = None

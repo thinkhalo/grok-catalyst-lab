@@ -8,9 +8,29 @@ python -m grok_catalyst_lab radar scan --fixture --advise --db "$FIXTURE_DB" > /
 python -m grok_catalyst_lab radar scan --fixture --advise --db "$FIXTURE_DB" > /dev/null
 python -m grok_catalyst_lab lab score --db "$FIXTURE_DB" > /dev/null
 
-START="$(python -c 'from datetime import date, timedelta; print((date.today() - timedelta(days=150)).isoformat())')"
+# Cover every logged call, plus prior benchmark bars for weekend entries.
 # End is today in UTC and exclusive, so only finished daily bars are used.
-END="$(python -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).date().isoformat())')"
+WINDOW="$(python - << 'PY'
+from pathlib import Path
+from grok_catalyst_lab.paper import required_price_window
+from grok_catalyst_lab.store import LabStore
+
+signals = []
+for path in (Path("data/calls.db"), Path("data/build.db")):
+    if not path.exists():
+        continue
+    store = LabStore(path)
+    try:
+        signals.extend(store.signals())
+    finally:
+        store.close()
+start, end = required_price_window(signals)
+print(start)
+print(end)
+PY
+)"
+START="$(printf '%s\n' "$WINDOW" | sed -n '1p')"
+END="$(printf '%s\n' "$WINDOW" | sed -n '2p')"
 python -m grok_catalyst_lab lab score --db data/calls.db --source yfinance --start "$START" --end "$END" --verify-posts
 python - << 'PY'
 from pathlib import Path
