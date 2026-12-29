@@ -39,7 +39,7 @@ from grok_catalyst_lab.report import render_html, render_markdown
 from grok_catalyst_lab.site import LiveMeta, render_site
 from dataclasses import asdict, replace
 
-from grok_catalyst_lab.scoring import build_scorecard, direction_consistency
+from grok_catalyst_lab.scoring import build_scorecard, direction_consistency, select_performance_signals
 from grok_catalyst_lab.store import LabStore
 from grok_catalyst_lab.xai_client import XaiClient, client_from_env
 
@@ -459,7 +459,7 @@ def _score(args: argparse.Namespace) -> int:
         store.replace_outcomes(outcomes)
         store.replace_findings([item.as_dict() for item in findings])
         apply_takedowns_to_store(store, load_takedown_ids())
-        card = build_scorecard(signals, store.outcomes(), findings, store.comparisons())
+        card = _card_for(store, None)
     finally:
         store.close()
     print(
@@ -503,7 +503,8 @@ def _live_card(store: LabStore):
 
 
 def _card_for(store: LabStore, modes: set[str] | None):
-    signals = [item for item in store.signals() if modes is None or item.mode in modes]
+    stored = store.signals()
+    signals = select_performance_signals(stored) if modes is None else [item for item in stored if item.mode in modes]
     keep = {item.id for item in signals}
     findings = [item for item in _findings_for(store) if item.signal_id in keep]
     comparisons = [item for item in store.comparisons() if item.get("signal_id") in keep]

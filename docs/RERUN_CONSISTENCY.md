@@ -17,4 +17,4 @@ Pages and the README say not measured and name that blocker. They do not show a 
 
 A rerun that stops before every planned day is saved keeps the original backfill days and any rerun rows already written. The live line stays not measured and names the incomplete sample. A partial mix is not published as a consistency rate. A completed labeled sample publishes the agreement rate, the repeated-group count, and the live API rerun path.
 
-A disagreeing rerun lowers the published consistency rate. Fixture tests already prove that. Consistency is an eval metric. It is not trading reliability and not a reason to size a position.
+The published rate is exact direction agreement: a matched ticker-day scores 100% only when the original and the rerun take the same direction, and 0% when they differ. The denominator is the number of repeated ticker-days. Modal share, if shown, is a separate figure with that same denominator. A disagreeing rerun therefore publishes 0% exact agreement for that pair. Fixture tests already prove that. Consistency is an eval metric. It is not trading reliability and not a reason to size a position.

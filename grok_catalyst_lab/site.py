@@ -413,7 +413,7 @@ def _live_section(card: Scorecard, meta: LiveMeta) -> str:
         _list(
             [
                 (
-                    "Rerun consistency (same direction)",
+                    "Exact direction agreement",
                     _consistency_text(card, meta),
                 ),
                 ("Shadow confirm agreement", "not run on live scans: the review pass would need the same as-of limits as the scan"),
