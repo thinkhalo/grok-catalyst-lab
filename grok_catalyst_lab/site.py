@@ -592,7 +592,7 @@ def render_site(live: Scorecard, fixture: Scorecard, meta: LiveMeta) -> str:
 <header>
   <p class="crumb"><a href="{_esc(REPO_URL)}">Grok Catalyst Lab</a> on GitHub</p>
   <h1>Trade-call quality scorecard</h1>
-  <p class="banner">Two sections. <a href="#live">Live</a> is real Grok calls on a public demo watchlist, backfilled for past weekdays and then scanned daily. <a href="#fixture">Fixture</a> is invented data with seeded failures that proves the grounding checks work.</p>
+  <p class="banner"><a href="#live">Live</a> includes historical backfills and calls collected from a public demo watchlist. Check the collection date below to see when new calls last came in. A scoring run can update prices for older calls without adding any new ones. The <a href="#fixture">fixture</a> uses invented examples to test the grounding checks.</p>
   <p class="note">{_esc(DISCLAIMER)}</p>
 </header>
 {_live_section(live, meta)}
