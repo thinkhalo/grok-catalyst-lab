@@ -47,11 +47,34 @@ while [ "$attempt" -le 3 ]; do
 
   run_id=""
   for _ in $(seq 1 60); do
-    waiting="$(gh run list --repo "$repo" --commit "$sha" --limit 20 --json databaseId,conclusion,status --jq '.[] | select(.conclusion == "action_required" or .status == "waiting" or .status == "action_required") | .databaseId')"
+    # Listing by commit or by pull_request event omits runs that still need approval.
+    runs="$(gh run list --repo "$repo" --workflow tests.yml --limit 30 --json databaseId,conclusion,status,headSha,event)"
+    waiting="$(printf '%s' "$runs" | python3 -c '
+import json, sys
+sha = sys.argv[1]
+for run in json.load(sys.stdin):
+    if run.get("headSha") != sha:
+        continue
+    if run.get("conclusion") == "action_required" or run.get("status") in ("waiting", "action_required"):
+        print(run["databaseId"])
+' "$sha")"
     for waiting_id in $waiting; do
-      gh api --method POST "repos/${repo}/actions/runs/${waiting_id}/approve" >/dev/null
+      gh api --method POST "repos/${repo}/actions/runs/${waiting_id}/approve"
     done
-    run_id="$(gh run list --repo "$repo" --workflow tests.yml --commit "$sha" --event pull_request --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion != "action_required")][0].databaseId // empty')"
+    if [ -n "$waiting" ]; then
+      runs="$(gh run list --repo "$repo" --workflow tests.yml --limit 30 --json databaseId,conclusion,status,headSha,event)"
+    fi
+    run_id="$(printf '%s' "$runs" | python3 -c '
+import json, sys
+sha = sys.argv[1]
+for run in json.load(sys.stdin):
+    if run.get("headSha") != sha or run.get("event") != "pull_request":
+        continue
+    if run.get("conclusion") == "action_required" or run.get("status") in ("waiting", "action_required"):
+        continue
+    print(run["databaseId"])
+    break
+' "$sha")"
     if [ -n "$run_id" ]; then
       break
     fi

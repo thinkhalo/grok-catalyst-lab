@@ -281,7 +281,8 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
         daily_score_at="2026-12-26T22:00:00+00:00",
         by_mode={"backfill": card, "daily": card, "grok_build": card},
     )
-    page = render_site(card, card, fresh)
+    fresh_today = date(2026, 12, 28)
+    page = render_site(card, card, fresh, today=fresh_today)
     live = page[page.index('id="live"') : page.index('id="fixture"')]
     fixture = page[page.index('id="fixture"') :]
     assert "Daily API collection" in live
@@ -300,18 +301,23 @@ def test_scorecard_shows_freshness_split_costs_and_overlap():
     assert "This published scorecard is stale" not in live
     assert "Daily API collection" not in fixture
 
-    unknown = render_site(card, card, LiveMeta())
+    unknown = render_site(card, card, LiveMeta(), today=fresh_today)
+    unknown_live = unknown[unknown.index('id="live"') : unknown.index('id="fixture"')]
     assert "last scan time unknown" in unknown
-    assert "This published scorecard is stale" in unknown
+    assert "This published scorecard is stale" in unknown_live
 
     old = LiveMeta(last_collection_at="2026-12-01T00:00:00+00:00", last_score_at="2026-12-01T00:00:00+00:00")
     assert scorecard_is_stale(old, today=date(2026, 12, 26))
-    stale_page = render_site(card, card, old)
+    stale_page = render_site(card, card, old, today=date(2026, 12, 26))
+    stale_live = stale_page[stale_page.index('id="live"') : stale_page.index('id="fixture"')]
+    assert "This published scorecard is stale" in stale_live
     assert "Pending calls are unscored eval rows, not trade recommendations." in stale_page
-    fresh_page = render_site(card, card, fresh)
+    fresh_page = render_site(card, card, fresh, today=fresh_today)
+    fresh_live = fresh_page[fresh_page.index('id="live"') : fresh_page.index('id="fixture"')]
     assert 'data-last-score-at="2026-12-26T22:00:00+00:00"' in fresh_page
     assert "sessionsAfter" in fresh_page
-    assert "This published scorecard is stale" in fresh_page
+    assert "This published scorecard is stale" not in fresh_live
+    assert scorecard_is_stale(fresh, today=date(2026, 12, 30))
 
 
 def test_zero_scored_calls_do_not_publish_zero_overlap():
@@ -335,7 +341,10 @@ def test_weekday_score_workflow_needs_no_xai_key():
     assert "git push origin HEAD:main" not in text
     publish = (ROOT / "scripts" / "publish_scorecard.sh").read_text(encoding="utf-8")
     assert "/approve" in publish
-    assert "--event pull_request" in publish
+    assert "--workflow tests.yml" in publish
+    assert "headSha" in publish
+    assert "action_required" in publish
+    assert "--commit" not in publish
     assert "--jq --arg" not in publish
     assert "gh pr merge" in publish
     assert "git push origin HEAD:main" not in publish
