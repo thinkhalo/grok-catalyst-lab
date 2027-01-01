@@ -341,7 +341,10 @@ def test_weekday_score_workflow_needs_no_xai_key():
     assert "git push origin HEAD:main" not in text
     publish = (ROOT / "scripts" / "publish_scorecard.sh").read_text(encoding="utf-8")
     assert "/approve" in publish
-    assert "--event pull_request" in publish
+    assert "--workflow tests.yml" in publish
+    assert "headSha" in publish
+    assert "action_required" in publish
+    assert "--commit" not in publish
     assert "--jq --arg" not in publish
     assert "gh pr merge" in publish
     assert "git push origin HEAD:main" not in publish
